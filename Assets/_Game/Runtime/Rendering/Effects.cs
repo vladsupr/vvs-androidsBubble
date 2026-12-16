@@ -117,6 +117,60 @@ namespace Game.Runtime.Rendering
             }
         }
 
+        /// <summary>Glowing embers bursting outward and drifting up (evil hits and deaths).</summary>
+        public void Embers(Vector3 center, float radius, Color color, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 dir = Random.insideUnitCircle.normalized;
+                float size = radius * Random.Range(0.12f, 0.25f);
+                Spawn(Kind.Puff, center + (Vector3)(dir * radius * 0.5f),
+                    color: Color.Lerp(color, new Color(1f, 0.9f, 0.4f), Random.Range(0f, 0.6f)),
+                    velocity: (Vector3)(dir * Random.Range(2f, 6f)) + Vector3.back * 1.5f,
+                    spin: Vector3.zero,
+                    gravity: -4f, // rises like sparks
+                    life: Random.Range(0.4f, 0.8f),
+                    scale: Vector3.one * size,
+                    curve: ScaleCurve.ShrinkLate,
+                    rotation: Quaternion.identity);
+            }
+        }
+
+        /// <summary>A ring of fire racing outward to <paramref name="reach"/> (Lucifer's fire ring, Hellbomb blasts).</summary>
+        public void FireRing(Vector3 center, float reach, Color color)
+        {
+            const int count = 28;
+            const float life = 0.45f;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = i * (2f * Mathf.PI / count);
+                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                Spawn(Kind.Puff, center + dir * (reach * 0.2f),
+                    color: Color.Lerp(color, new Color(1f, 0.85f, 0.3f), Random.Range(0f, 0.5f)),
+                    velocity: dir * (reach * 0.8f / life * 1.6f),
+                    spin: Vector3.zero,
+                    gravity: -2f,
+                    life: life,
+                    scale: Vector3.one * Mathf.Max(0.25f, reach * 0.12f),
+                    curve: ScaleCurve.Puff,
+                    rotation: Quaternion.identity);
+            }
+        }
+
+        /// <summary>An escaping evil bubble zooms off upward and shrinks away.</summary>
+        public void FlyOff(Vector3 center, float radius, Color color)
+        {
+            Spawn(Kind.Blob, center,
+                color: color,
+                velocity: new Vector3(Random.Range(-1.5f, 1.5f), 14f, -1f),
+                spin: new Vector3(0f, 0f, Random.Range(-400f, 400f)),
+                gravity: -10f,
+                life: 0.6f,
+                scale: Vector3.one * radius * 2f,
+                curve: ScaleCurve.ShrinkLate,
+                rotation: Quaternion.identity);
+        }
+
         public void Update(float deltaTime)
         {
             for (int i = _live.Count - 1; i >= 0; i--)

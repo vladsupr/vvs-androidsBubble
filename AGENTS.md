@@ -63,6 +63,13 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
 - **Accolades (praise phrases):** new triggers are `IAccoladeRule` implementations registered in
   `AccoladeSystem.CreateDefault`. The ladder (phrases and streak thresholds) is data in `GameConfig`. Specs:
   `openspec/specs/streak-accolades` and `accolade-presentation`.
+- **Evil bubbles:** a new type is data. Add an `EvilBubbleDefinition` in `EvilBubbleDefaults.Create`, built from
+  behavior ids. A new behavior is a class in `Core/Evil/EvilBehaviors.cs` that implements one or more hook
+  interfaces (`IMovementBehavior`, `IOnHitBehavior`, `IOnPopBehavior`, `IOnEscapeBehavior`, `ITimedBehavior`,
+  `IOnPlayerMissBehavior`), registered by id in `EvilBubbleRegistry.CreateDefault`. Behaviors act only through
+  `IEvilContext`, and the presentation reacts to the events they cause (`Runtime/Evil/EvilPresenter`). Keep
+  every number in the definition or in `EvilSettings`. Specs: `openspec/specs/evil-bubbles` and
+  `evil-bubble-presentation`.
 - **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single

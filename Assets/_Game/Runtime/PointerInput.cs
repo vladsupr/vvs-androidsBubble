@@ -56,6 +56,30 @@ namespace Game.Runtime
 #endif
         }
 
+        /// <summary>
+        /// Development helper: number keys 1-6 force-spawn an evil bubble (Editor and development builds only).
+        /// Returns the key index 0-5, or -1 when none was pressed.
+        /// </summary>
+        public static int DebugEvilKeyPressedThisFrame()
+        {
+            if (!Debug.isDebugBuild) return -1; // release builds ignore the keys
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return -1;
+            if (keyboard.digit1Key.wasPressedThisFrame || keyboard.numpad1Key.wasPressedThisFrame) return 0;
+            if (keyboard.digit2Key.wasPressedThisFrame || keyboard.numpad2Key.wasPressedThisFrame) return 1;
+            if (keyboard.digit3Key.wasPressedThisFrame || keyboard.numpad3Key.wasPressedThisFrame) return 2;
+            if (keyboard.digit4Key.wasPressedThisFrame || keyboard.numpad4Key.wasPressedThisFrame) return 3;
+            if (keyboard.digit5Key.wasPressedThisFrame || keyboard.numpad5Key.wasPressedThisFrame) return 4;
+            if (keyboard.digit6Key.wasPressedThisFrame || keyboard.numpad6Key.wasPressedThisFrame) return 5;
+            return -1;
+#else
+            for (int i = 0; i < 6; i++)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) return i;
+            return -1;
+#endif
+        }
+
         /// <summary>Development helper: the A key previews the next accolade (Editor and development builds only).</summary>
         public static bool DebugNextAccoladePressedThisFrame()
         {

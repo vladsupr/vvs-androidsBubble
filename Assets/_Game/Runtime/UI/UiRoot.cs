@@ -1,3 +1,4 @@
+using Game.Runtime.Evil;
 using UnityEngine;
 
 namespace Game.Runtime.UI
@@ -23,6 +24,9 @@ namespace Game.Runtime.UI
             HighScores = new HighScoresScreen(_safeArea);
             GameOver = new GameOverScreen(_safeArea);
 
+            // Evil intros, warnings and flashes: above the HUD, below the popups.
+            EvilBanner = new EvilIntroBanner(UiFactory.CreateRect(canvas.transform, "Evil Overlays", Vector2.zero, Vector2.one));
+
             // Popups draw on top of every screen...
             Popups = new ComicPopups(UiFactory.CreateRect(canvas.transform, "Popups", Vector2.zero, Vector2.one));
 
@@ -36,6 +40,7 @@ namespace Game.Runtime.UI
 
         public ComicPopups Popups { get; }
         public SpawnFlashes SpawnFlashes { get; }
+        public EvilIntroBanner EvilBanner { get; }
 
         public HudScreen Hud { get; }
         public MainMenuScreen MainMenu { get; }

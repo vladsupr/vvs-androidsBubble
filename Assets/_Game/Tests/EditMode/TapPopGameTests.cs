@@ -49,7 +49,7 @@ namespace Game.Tests
             game.Tick(0.01f);
 
             Assert.That(game.TryTap(5f, 5f), Is.True);
-            Assert.That(game.Score, Is.EqualTo(1));
+            Assert.That(game.Score, Is.EqualTo(10), "a normal pop is worth 10 points");
             Assert.That(game.Targets, Is.Empty);
             Assert.That(popped, Is.Not.Null);
         }
@@ -381,7 +381,7 @@ namespace Game.Tests
             var second = new HighScoreService(store);
 
             Assert.That(second.Scores, Is.EqualTo(new[] { 8, 3 }));
-            Assert.That(store.SaveCount, Is.EqualTo(2));
+            Assert.That(store.SaveCount, Is.EqualTo(3), "one-time score-scale migration + two submits");
         }
 
         [Test]
@@ -389,11 +389,11 @@ namespace Game.Tests
         {
             var legacy = new MemoryStore();
             legacy.SetInt("best_score", 42);
-            Assert.That(new HighScoreService(legacy).Scores, Is.EqualTo(new[] { 42 }));
+            Assert.That(new HighScoreService(legacy).Scores, Is.EqualTo(new[] { 420 }), "legacy 1-point scores are scaled x10");
 
             var corrupt = new MemoryStore();
             corrupt.SetString("high_scores", "7,abc,,-3,12");
-            Assert.That(new HighScoreService(corrupt).Scores, Is.EqualTo(new[] { 12, 7 }));
+            Assert.That(new HighScoreService(corrupt).Scores, Is.EqualTo(new[] { 120, 70 }));
         }
     }
 }

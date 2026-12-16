@@ -28,8 +28,14 @@ namespace Game.Runtime.Rendering
             public float Phase;
         }
 
+        /// <summary>Sky tint at full darkness (Lucifer on screen): a dusky, ominous purple.</summary>
+        static readonly Color DarkTint = new Color(0.5f, 0.38f, 0.5f);
+
         readonly Camera _camera;
         readonly Cloud[] _clouds;
+        readonly RawImage _sky;
+        float _darkness;
+        float _targetDarkness;
 
         public Backdrop(Transform parent, RenderAssets assets, Camera camera, int count = 9)
         {
@@ -37,7 +43,7 @@ namespace Game.Runtime.Rendering
 
             var root = new GameObject("Backdrop").transform;
             root.SetParent(parent, false);
-            CreateSkyGradient(root, camera);
+            _sky = CreateSkyGradient(root, camera);
 
             _clouds = new Cloud[count];
             for (int i = 0; i < count; i++)
@@ -64,8 +70,17 @@ namespace Game.Runtime.Rendering
             }
         }
 
+        /// <summary>Darkens the sky gradually towards <paramref name="amount"/> (0 = normal, 1 = full tint).</summary>
+        public void SetDarkness(float amount) => _targetDarkness = Mathf.Clamp01(amount);
+
         public void Update(float time, float deltaTime)
         {
+            if (!Mathf.Approximately(_darkness, _targetDarkness))
+            {
+                _darkness = Mathf.MoveTowards(_darkness, _targetDarkness, deltaTime * 1.5f);
+                _sky.color = Color.Lerp(Color.white, DarkTint, _darkness);
+            }
+
             foreach (var c in _clouds)
             {
                 float z = c.Transform.localPosition.z;
@@ -129,7 +144,7 @@ namespace Game.Runtime.Rendering
             puff.transform.localScale = new Vector3(size, size * 0.85f, size * 0.8f); // slightly squashed
         }
 
-        static void CreateSkyGradient(Transform parent, Camera camera)
+        static RawImage CreateSkyGradient(Transform parent, Camera camera)
         {
             var go = new GameObject("Sky", typeof(Canvas), typeof(RawImage));
             go.transform.SetParent(parent, false);
@@ -143,6 +158,7 @@ namespace Game.Runtime.Rendering
             var image = go.GetComponent<RawImage>();
             image.raycastTarget = false;
             image.texture = CreateGradientTexture();
+            return image;
         }
 
         static Texture2D CreateGradientTexture()

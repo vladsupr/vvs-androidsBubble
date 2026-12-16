@@ -20,6 +20,11 @@ namespace Game.Core
 
         const string ListKey = "high_scores";
         const string LegacyBestKey = "best_score"; // single best score from the first version of the sample
+        const string ScaleVersionKey = "score_scale_version";
+
+        /// <summary>Version 2: a normal pop is worth 10 points (was 1). Older stored scores are multiplied by 10 once.</summary>
+        const int CurrentScaleVersion = 2;
+        const int ScaleFactorV1ToV2 = 10;
 
         readonly IKeyValueStore _store;
         readonly List<int> _scores;
@@ -28,6 +33,7 @@ namespace Game.Core
         {
             _store = store;
             _scores = Load();
+            MigrateScoreScale();
         }
 
         /// <summary>Scores sorted from highest to lowest, at most <see cref="Capacity"/> entries.</summary>
@@ -78,6 +84,23 @@ namespace Game.Core
             scores.Sort((a, b) => b.CompareTo(a));
             if (scores.Count > Capacity) scores.RemoveRange(Capacity, scores.Count - Capacity);
             return scores;
+        }
+
+        /// <summary>Converts scores saved under older scoring rules, once (guarded by a version key).</summary>
+        void MigrateScoreScale()
+        {
+            int version = _store.GetInt(ScaleVersionKey, 1);
+            if (version >= CurrentScaleVersion) return;
+
+            if (_scores.Count > 0)
+            {
+                for (int i = 0; i < _scores.Count; i++)
+                    _scores[i] = _scores[i] > int.MaxValue / ScaleFactorV1ToV2 ? int.MaxValue : _scores[i] * ScaleFactorV1ToV2;
+                Persist();
+            }
+
+            _store.SetInt(ScaleVersionKey, CurrentScaleVersion);
+            _store.Save();
         }
 
         void Persist()

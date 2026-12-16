@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core;
 using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
+using Game.Runtime.Evil;
 using Game.Runtime.Platform;
 using Game.Runtime.Rendering;
 using Game.Runtime.UI;
@@ -58,6 +59,7 @@ namespace Game.Runtime
         AccoladeSystem _accolades;
         AccoladePresenter _accoladePresenter;
         AccoladeAudio _accoladeAudio;
+        EvilPresenter _evil;
         int _previewRank;
         FrostedGlass _glass;
         UiRoot _ui;
@@ -111,6 +113,7 @@ namespace Game.Runtime
             _glass = new FrostedGlass();
 
             _ui = new UiRoot(transform);
+            _evil = new EvilPresenter(_game, transform, _renderAssets, _cameraRig, _effects, _backdrop, _ui, _haptics, store, gameObject);
             _ui.Hud.PauseClicked += PauseRun;
             _ui.Pause.ResumeClicked += ResumeRun;
             _ui.Pause.MainMenuClicked += ShowMainMenu;
@@ -166,6 +169,7 @@ namespace Game.Runtime
             }
             if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
             if (_settings != null) _settings.Changed -= ApplySettings;
+            _evil?.Dispose();
             SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
             _renderAssets?.Dispose();
             _sfx?.Dispose();
@@ -186,6 +190,8 @@ namespace Game.Runtime
                     for (int i = 0; i < _presses.Count && _phase == Phase.Playing; i++) Tap(_presses[i]);
                     _game.Tick(dt);
                     if (PointerInput.DebugNextAccoladePressedThisFrame()) PreviewNextAccolade();
+                    int evilKey = PointerInput.DebugEvilKeyPressedThisFrame();
+                    if (evilKey >= 0) _evil.ForceSpawn(evilKey);
                     break;
 
                 case Phase.GameOver:
@@ -195,6 +201,7 @@ namespace Game.Runtime
             }
 
             _views.Sync(_game.Targets, _areaOrigin, Time.time);
+            _evil.Update(_areaOrigin, Time.time, dt);
             _effects.Update(dt);
             _backdrop.Update(Time.time, dt);
             _cameraRig.Update(dt);
@@ -222,7 +229,9 @@ namespace Game.Runtime
             _phase = Phase.MainMenu;
             _game.Restart(); // clears any leftover targets
             _ui.SpawnFlashes.Clear(); // e.g. frozen mid-fade when quitting from the pause screen
+            _ui.Popups.Clear();
             _accoladePresenter.Clear();
+            _evil.Clear();
             _ui.HideAll();
             _ui.MainMenu.Show(_highScores.Best);
         }
@@ -278,6 +287,7 @@ namespace Game.Runtime
             _phase = Phase.Playing;
             _game.Restart();
             _accoladePresenter.Clear();
+            _evil.Clear();
             _views.LookAt(new Vector3(_areaOrigin.x + _areaSize.x * 0.5f, _areaOrigin.y + _areaSize.y * 0.5f, 0f));
             _ui.HideAll();
             _ui.Hud.Show();
@@ -406,6 +416,7 @@ namespace Game.Runtime
         {
             if (!_cameraRig.TryScreenToPlane(screenPosition, out var world)) return;
             _views.LookAt(world); // every creature stares at your finger
+            _evil.LookAt(world);
             _game.TryTap(world.x - _areaOrigin.x, world.y - _areaOrigin.y);
         }
 
@@ -431,12 +442,14 @@ namespace Game.Runtime
             Vector2 centre = cam.WorldToScreenPoint(world);
             Vector2 edge = cam.WorldToScreenPoint(world + Vector3.right * target.BaseRadius);
 
-            _ui.SpawnFlashes.Spawn(centre, Vector2.Distance(centre, edge), TargetViews.ColorFor(target.Id));
+            Color color = target.IsEvil ? _evil.ColorFor(target) : TargetViews.ColorFor(target.Id);
+            _ui.SpawnFlashes.Spawn(centre, Vector2.Distance(centre, edge), color);
             _sfx.Tick();
         }
 
         void OnTargetPopped(Target target)
         {
+            if (target.IsEvil) return; // EvilPresenter shows points, effects and sounds for those
             Vector3 world = ToWorld(target);
             Color color = TargetViews.ColorFor(target.Id);
 
@@ -466,6 +479,7 @@ namespace Game.Runtime
 
             // Everything left on screen explodes at once.
             _views.CollectActive(_visuals);
+            _evil.AppendActive(_visuals);
             foreach (var v in _visuals) _effects.Shatter(v.Position, v.Radius, v.Color);
             _cameraRig.Shake(0.35f, 0.45f);
             _sfx.GameOver();

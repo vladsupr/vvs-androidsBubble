@@ -1,0 +1,153 @@
+namespace Game.Core.Evil
+{
+    /// <summary>
+    /// The built-in evil bubble types, as data. Numbers are relative to a normal bubble (size 1, one tap) and to the
+    /// speed unit (1.0x crosses the play area's height in 5 s).
+    ///
+    /// <para><b>How to add an evil bubble type</b></para>
+    /// <list type="number">
+    /// <item>Add a definition to <see cref="Create"/> (or to <c>GameConfig.Evil.Types</c> at runtime): id, name, hint,
+    /// size, HP, speeds, points, unlock level, spawn weight, lifetime, zone, asset keys and a list of behaviors.</item>
+    /// <item>Compose its behavior from the registered ids (see <see cref="EvilBubbleRegistry.CreateDefault"/>):
+    /// movement (rise, drift, hover, jitter, sine, wobble, avoidPointer, dash, stopAtTop), on-hit (crack, teleport,
+    /// fireRing, summonAtHp), on-pop (split, areaExplosion, slowMotion), on-escape (stealPoints, stealScorePercent,
+    /// loseLife), timed (phase, possess) and on-player-miss (speedUpOnMiss). Each takes named parameters.</item>
+    /// <item>Only if it needs a brand-new trick: write one class deriving from <see cref="EvilBehavior"/> that implements
+    /// the hook interface(s) it needs, and register it by id in <see cref="EvilBubbleRegistry.CreateDefault"/>.</item>
+    /// <item>Optional art and sounds: the presentation looks them up by <c>VisualKey</c> / <c>AudioKey</c>; unknown keys
+    /// fall back to a generic evil look and placeholder sounds.</item>
+    /// </list>
+    /// Example: a hypothetical "Gremlin" made only from existing behaviors: a small, quick zig-zagging riser that takes
+    /// two taps, phases in and out, and steals 20 points if it gets away.
+    /// <code>
+    /// new EvilBubbleDefinition
+    /// {
+    ///     Id = "gremlin", Name = "Gremlin", Hint = "Two taps, and only when it's solid!",
+    ///     Size = 0.7f, HitPoints = 2, BaseSpeed = 1.4f, MaxSpeed = 1.4f, Points = 45,
+    ///     UnlockLevel = 18, SpawnWeight = 5f, Lifetime = 7f, VisualKey = "evil.gremlin", AudioKey = "evil.gremlin",
+    ///     Behaviors = new[]
+    ///     {
+    ///         new BehaviorSpec("rise"),
+    ///         new BehaviorSpec("jitter").With("intervalMin", 0.5f).With("intervalMax", 0.9f).With("maxAngle", 40f),
+    ///         new BehaviorSpec("crack"),
+    ///         new BehaviorSpec("phase").With("visible", 1.2f).With("hidden", 0.6f),
+    ///         new BehaviorSpec("stealPoints").With("amount", 20f),
+    ///     },
+    /// }
+    /// </code>
+    /// </summary>
+    public static class EvilBubbleDefaults
+    {
+        public const string Imp = "imp";
+        public const string Wraith = "wraith";
+        public const string Hydra = "hydra";
+        public const string MiniHydra = "miniHydra";
+        public const string Hellbomb = "hellbomb";
+        public const string WatcherEye = "watcherEye";
+        public const string Lucifer = "lucifer";
+
+        /// <summary>A fresh copy of the default types (callers may tweak it).</summary>
+        public static EvilBubbleDefinition[] Create() => new[]
+        {
+            new EvilBubbleDefinition
+            {
+                Id = Imp, Name = "Imp", Hint = "Quick and twitchy. Let it escape and it steals 50 points!",
+                Size = 0.6f, HitPoints = 1, BaseSpeed = 1.8f, MaxSpeed = 1.8f, Points = 30,
+                UnlockLevel = 3, SpawnWeight = 15f, Lifetime = 8f, Zone = SpawnZone.Bottom,
+                VisualKey = "evil.imp", AudioKey = "evil.imp",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("rise"),
+                    new BehaviorSpec("jitter").With("intervalMin", 0.3f).With("intervalMax", 0.6f).With("maxAngle", 60f),
+                    new BehaviorSpec("stealPoints").With("amount", 50f),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = Wraith, Name = "Wraith", Hint = "Fades out now and then. Taps pass right through it!",
+                Size = 1f, HitPoints = 1, BaseSpeed = 0.8f, MaxSpeed = 0.8f, Points = 50,
+                UnlockLevel = 6, SpawnWeight = 10f, Lifetime = 9f, Zone = SpawnZone.Bottom,
+                VisualKey = "evil.wraith", AudioKey = "evil.wraith",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("rise"),
+                    new BehaviorSpec("sine").With("amplitudeFraction", 0.15f).With("period", 2f),
+                    new BehaviorSpec("phase").With("visible", 1.5f).With("hidden", 1f),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = Hydra, Name = "Hydra", Hint = "Takes two hits, then splits into angry little heads!",
+                Size = 1.3f, HitPoints = 2, BaseSpeed = 0.7f, MaxSpeed = 0.7f, Points = 20,
+                UnlockLevel = 9, SpawnWeight = 8f, Lifetime = 10f, Zone = SpawnZone.Bottom,
+                VisualKey = "evil.hydra", AudioKey = "evil.hydra",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("rise"),
+                    new BehaviorSpec("wobble").With("amplitudeFraction", 0.03f).With("period", 1.6f),
+                    new BehaviorSpec("crack"),
+                    new BehaviorSpec("split").With("min", 2f).With("max", 3f).With("into", MiniHydra),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = MiniHydra, Name = "Mini-Hydra", Hint = "A Hydra head. Pop it before it scurries off!",
+                Size = 0.5f, HitPoints = 1, BaseSpeed = 1.5f, MaxSpeed = 1.5f, Points = 15,
+                UnlockLevel = 0, SpawnWeight = 0f, Lifetime = 4f, Zone = SpawnZone.Anywhere, // only from a Hydra
+                VisualKey = "evil.miniHydra", AudioKey = "evil.hydra",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("drift").With("bounceTop", 0f),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = Hellbomb, Name = "Hellbomb", Hint = "Pop it within 4 seconds for a combo blast, or it blows up on you!",
+                Size = 1.1f, HitPoints = 1, BaseSpeed = 1f, MaxSpeed = 1f, Points = 40,
+                UnlockLevel = 12, SpawnWeight = 6f, Lifetime = 4f, Zone = SpawnZone.Bottom, MaxOnScreen = 1,
+                VisualKey = "evil.hellbomb", AudioKey = "evil.hellbomb",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("rise"),
+                    new BehaviorSpec("stopAtTop"),
+                    new BehaviorSpec("areaExplosion").With("radiusFactor", 1.5f).With("awardPoints", 1f),
+                    new BehaviorSpec("loseLife").With("count", 1f).With("shake", 1f),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = WatcherEye, Name = "Watcher Eye", Hint = "Three hits. It teleports when struck, and every miss makes it faster.",
+                Size = 0.9f, HitPoints = 3, BaseSpeed = 1.2f, MaxSpeed = 2f, Points = 100,
+                UnlockLevel = 15, SpawnWeight = 4f, Lifetime = 12f, Zone = SpawnZone.Anywhere, MaxOnScreen = 1,
+                VisualKey = "evil.watcherEye", AudioKey = "evil.watcherEye", PopText = "LEGENDARY!",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("drift").With("bounceTop", 1f),
+                    new BehaviorSpec("teleport").With("minDistanceFraction", 0.3f).With("flash", 0.3f).With("invincible", 2f),
+                    new BehaviorSpec("speedUpOnMiss").With("step", 0.2f),
+                },
+            },
+            new EvilBubbleDefinition
+            {
+                Id = Lucifer, Name = "Lucifer", Hint = "Six hits. It burns bubbles, summons Imps and steals a life if it escapes!",
+                Size = 1.6f, HitPoints = 6, BaseSpeed = 1f, MaxSpeed = 2.2f, Points = 666,
+                UnlockLevel = 20, SpawnWeight = 2f, Lifetime = 15f, Zone = SpawnZone.Middle, MaxOnScreen = 1,
+                ExclusiveWith = new[] { Hellbomb, WatcherEye }, AnnounceSeconds = 2f, ImmuneToAreaEffects = true,
+                VisualKey = "evil.lucifer", AudioKey = "evil.lucifer", PopText = "GODLIKE!",
+                Behaviors = new[]
+                {
+                    new BehaviorSpec("hover").With("driftFactor", 0.35f),
+                    new BehaviorSpec("avoidPointer").With("distanceFraction", 0.25f).With("strength", 1.2f),
+                    new BehaviorSpec("dash").With("interval", 2.5f).With("rageInterval", 1.5f).With("speed", 2.2f)
+                        .With("duration", 0.4f).With("warning", 0.3f).With("rageBelowHp", 3f).With("rageBaseSpeed", 1.5f),
+                    new BehaviorSpec("fireRing").With("radiusFactor", 2f).With("normalOnly", 1f).With("awardPoints", 0f),
+                    new BehaviorSpec("summonAtHp").With("hp1", 4f).With("hp2", 2f).With("count", 2f).With("into", Imp),
+                    new BehaviorSpec("possess").With("interval", 5f).With("into", Imp),
+                    new BehaviorSpec("stealScorePercent").With("percent", 10f),
+                    new BehaviorSpec("loseLife").With("count", 1f).With("shake", 1f),
+                    new BehaviorSpec("slowMotion").With("duration", 3f).With("scale", 0.3f),
+                },
+            },
+        };
+    }
+}

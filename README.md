@@ -31,11 +31,13 @@ Assets/
   _Game/
     Core/        Game.Core.asmdef      Pure C#, noEngineReferences = true. All game rules.
                                        No UnityEngine, so it runs on every platform and in unit tests.
+      Evil/                            Evil bubbles: data definitions, composable behaviors, registry, spawner.
     Runtime/     Game.Runtime.asmdef   Thin Unity adapter: rendering, input, screen flow, safe area. Shared by both platforms.
       UI/                              Code-built uGUI screens: Main Menu, Settings, High Scores, HUD, Pause, Game Over, comic popups.
       Rendering/                       3D look: perspective camera rig, googly-eyed targets, shatter effects, sky with drifting 3D clouds, frosted-glass pause blur.
       Audio/                           Procedurally synthesized cartoon SFX, plus the accolade clip player.
       Accolades/                       Streak praise phrases ("Good!" … "LEGENDARY!!!"): effects drawn behind the bubbles.
+      Evil/                            Evil bubble looks, sounds, popups, intros and warnings, driven by game events.
     Resources/Materials/GameLit.mat    Created by the editor setup; makes sure the lit shader ships in builds.
     Resources/Audio/Accolades/         CC0 sound clips by Kenney, see THIRD_PARTY_NOTICES.md.
       Platform/                        The ONLY platform-specific C#: interfaces + #if UNITY_ANDROID / UNITY_IOS.
@@ -66,6 +68,37 @@ Before writing native code for a feature, check these Unity packages, which cove
 - Ads (LevelPlay)
 - Unity Gaming Services (Authentication, Cloud Save, Remote Config, Analytics)
 - Addressables (content updates)
+
+## Evil bubbles
+
+From level 3, some bubbles are evil: dark, horned and dangerous. A new type joins every few levels:
+
+| Key | Type | Hits | Points | Trick |
+|---|---|---|---|---|
+| 1 | Imp | 1 | 30 | Zig-zags; if it escapes it steals 50 points |
+| 2 | Wraith | 1 | 50 | Fades out, and taps pass through it while faded |
+| 3 | Hydra | 2 | 20 | Cracks, then splits into 2–3 mini-Hydras |
+| 4 | Hellbomb | 1 | 40 | Pop it in time for a combo blast, or it blows up and costs a life |
+| 5 | Watcher Eye | 3 | 100 | Teleports when hit, speeds up on your misses |
+| 6 | Lucifer | 6 | 666 | Announced 2 s ahead; burns bubbles, summons Imps, steals a life and 10% |
+
+A normal pop is worth 10 points.
+
+- **Data, not code.** Every type is an `EvilBubbleDefinition` in
+  [`EvilBubbleDefaults.cs`](Assets/_Game/Core/Evil/EvilBubbleDefaults.cs): numbers plus a list of behaviors by id
+  (`rise`, `jitter`, `teleport`, `split`, `stealPoints`, …). Its doc comment shows how to add a type (a
+  "Gremlin" example). Behaviors live in [`EvilBehaviors.cs`](Assets/_Game/Core/Evil/EvilBehaviors.cs) and are
+  registered by id in [`EvilBubbleRegistry.cs`](Assets/_Game/Core/Evil/EvilBubbleRegistry.cs), which checks every
+  definition at startup.
+- **All numbers are in config.** The global spawn rules (share of spawns, speed unit, levels between new types,
+  spawn zones, and an on/off switch) are in `GameConfig.Evil`. With `Enabled = false` the game plays exactly as it
+  did without evil bubbles.
+- **Presentation follows events.** The rules publish `TapPopGame.Event`, and
+  [`EvilPresenter`](Assets/_Game/Runtime/Evil/EvilPresenter.cs) turns those events into visuals and sounds.
+  Placeholder art and sounds are generated in code, chosen by each type's `VisualKey` and `AudioKey`. A clip at
+  `Resources/Audio/Evil/<AudioKey>/<sound>` (e.g. `Audio/Evil/evil.lucifer/laugh`) replaces the matching
+  placeholder with no code change.
+- **Debug:** in the Editor and development builds, press **1–6** during a run to spawn the types in the table.
 
 ## Building
 

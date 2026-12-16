@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Evil;
 
 namespace Game.Core
 {
@@ -7,13 +8,26 @@ namespace Game.Core
     /// The whole game's rules in plain C#. No UnityEngine dependency, so it behaves identically
     /// on Android, iOS, the Editor and in unit tests. The Unity layer only feeds it time and taps
     /// and draws <see cref="Targets"/>.
+    /// Evil bubbles plug in through <see cref="IEvilContext"/> (implemented here), so their behaviors change score,
+    /// lives and bubbles only through the same rules and events as everything else.
     /// </summary>
-    public sealed class TapPopGame
+    public sealed class TapPopGame : IEvilContext
     {
+        readonly Predicate<Target> _isRemoved = t => t.IsRemoved; // cached: no allocation per flush
+
         readonly List<Target> _targets = new List<Target>();
         readonly IRandom _random;
+        readonly EvilBubbleRegistry _evilRegistry;
+        readonly EvilBubbleSpawner _evilSpawner;
+        readonly Queue<Target> _popQueue = new Queue<Target>();
+        readonly List<EvilBubbleDefinition> _announced = new List<EvilBubbleDefinition>();
+        readonly List<float> _announceTimers = new List<float>();
         float _spawnTimer;
+        float _timeScaleLeft;
         int _nextId = 1;
+        bool _removalsPending;
+        bool _hasLastTap;
+        float _lastTapX, _lastTapY;
 
         public TapPopGame(GameConfig config, IRandom random, float width, float height)
         {
@@ -22,6 +36,10 @@ namespace Game.Core
             ValidateSpawnPace(config.SpawnPace);
             if (config.LevelStepGrowth < 0 || config.LevelStepBase + config.LevelStepGrowth < 1)
                 throw new ArgumentOutOfRangeException(nameof(GameConfig.LevelStepBase), "Every level must need at least one pop");
+            if (config.Evil == null) throw new ArgumentNullException(nameof(GameConfig.Evil));
+
+            _evilRegistry = EvilBubbleRegistry.CreateDefault(config.Evil);
+            _evilSpawner = new EvilBubbleSpawner(config.Evil, _evilRegistry);
             SetPlayArea(width, height);
             Restart();
         }
@@ -54,6 +72,15 @@ namespace Game.Core
 
         /// <summary>Bubbles popped in this run (counts towards the next level).</summary>
         public int PopsThisRun { get; private set; }
+
+        /// <summary>Speed of every bubble's movement and ageing (1 = normal; below 1 during "Hell Freezes Over").</summary>
+        public float TargetTimeScale { get; private set; } = 1f;
+
+        public EvilBubbleRegistry EvilTypes => _evilRegistry;
+        public EvilBubbleSpawner EvilSpawner => _evilSpawner;
+
+        /// <summary>Evil types announced and about to appear.</summary>
+        public IReadOnlyList<EvilBubbleDefinition> AnnouncedEvil => _announced;
 
         /// <summary>Total pops in a run needed to reach <paramref name="level"/> (0 for level 1).</summary>
         public int PopsForLevel(int level)
@@ -115,6 +142,13 @@ namespace Game.Core
         public void Restart()
         {
             _targets.Clear();
+            _popQueue.Clear();
+            _announced.Clear();
+            _announceTimers.Clear();
+            _removalsPending = false;
+            _hasLastTap = false;
+            TargetTimeScale = 1f;
+            _timeScaleLeft = 0f;
             Score = 0;
             Lives = Config.StartLives;
             IsGameOver = false;
@@ -130,12 +164,15 @@ namespace Game.Core
             if (IsGameOver || deltaTime <= 0f) return;
 
             ElapsedTime += deltaTime;
+            UpdateTimeScale(deltaTime);
+            float targetDelta = deltaTime * TargetTimeScale;
 
             for (int i = _targets.Count - 1; i >= 0; i--)
             {
                 var target = _targets[i];
-                target.Age += deltaTime;
-                if (target.Age < target.Lifetime) continue;
+                if (target.IsRemoved) continue;
+                target.Age += targetDelta;
+                if (target.IsEvil || target.Age < target.Lifetime) continue;
 
                 _targets.RemoveAt(i);
                 Lives--;
@@ -148,6 +185,12 @@ namespace Game.Core
                 }
             }
 
+            UpdateEvil(targetDelta);
+            if (IsGameOver) return;
+            UpdateAnnouncements(deltaTime);
+            FlushRemovals();
+            if (IsGameOver) return;
+
             _spawnTimer -= deltaTime;
             if (_spawnTimer <= 0f)
             {
@@ -156,36 +199,88 @@ namespace Game.Core
             }
         }
 
-        /// <summary>Tap at play-area coordinates. Returns true if a target was popped.</summary>
+        /// <summary>
+        /// Tap at play-area coordinates. Returns true if a bubble was hit (popped, or damaged for evil ones).
+        /// Phased evil bubbles let taps through; invincible ones absorb them. A tap that hits nothing is a missed tap.
+        /// </summary>
         public bool TryTap(float x, float y)
         {
             if (IsGameOver) return false;
+
+            _hasLastTap = true;
+            _lastTapX = x;
+            _lastTapY = y;
 
             // Newest targets are drawn on top, so test them first.
             for (int i = _targets.Count - 1; i >= 0; i--)
             {
                 var target = _targets[i];
-                if (!target.Contains(x, y)) continue;
+                if (target.IsRemoved || !target.Contains(x, y)) continue;
 
-                _targets.RemoveAt(i);
-                Score += Config.PointsPerPop;
-                TargetPopped?.Invoke(target);
-                Publish(GameEventKind.TargetPopped, target);
-                PopsThisRun++;
-                while (PopsThisRun >= PopsForLevel(Level + 1))
+                if (target.IsEvil)
                 {
-                    Level++;
-                    LevelUp?.Invoke(Level);
-                    Publish(GameEventKind.LevelUp);
+                    var evil = target.Evil;
+                    if (evil.Phased) continue;          // passes through
+                    if (evil.IsInvincible) return false; // absorbed: not a hit, not a miss
+                    Hit(target);
                 }
+                else
+                {
+                    PopTarget(target, true);
+                }
+
+                ProcessPopQueue();
+                FlushRemovals();
                 return true;
             }
 
+            Publish(GameEventKind.TapMissed);
+            for (int i = 0; i < _targets.Count && !IsGameOver; i++)
+            {
+                var target = _targets[i];
+                if (target.IsRemoved || !target.IsEvil) continue;
+                foreach (var behavior in target.Evil.OnPlayerMiss) behavior.OnPlayerMiss(this, target);
+            }
+            FlushRemovals();
             return false;
+        }
+
+        /// <summary>Spawns an evil type now (announced first if it has an announcement), ignoring unlocks, share and limits. For debugging and tests.</summary>
+        public void ForceSpawnEvil(string typeId)
+        {
+            if (IsGameOver) return;
+            var definition = _evilRegistry.Get(typeId);
+            if (definition.AnnounceSeconds > 0f) Announce(definition);
+            else SpawnEvilInZone(definition);
+        }
+
+        void Hit(Target target)
+        {
+            target.HitPoints--;
+            if (target.HitPoints <= 0)
+            {
+                PopTarget(target, true);
+                return;
+            }
+
+            Publish(GameEventKind.TargetHit, target, target.HitPoints);
+            foreach (var behavior in target.Evil.OnHit)
+            {
+                behavior.OnHit(this, target);
+                if (IsGameOver) return;
+            }
         }
 
         void Spawn()
         {
+            var evil = _evilSpawner.Choose(Level, _targets, _announced, _random);
+            if (evil != null)
+            {
+                if (evil.AnnounceSeconds > 0f) Announce(evil);
+                else SpawnEvilInZone(evil);
+                return;
+            }
+
             float r = Config.TargetRadius;
             var target = new Target(
                 _nextId++,
@@ -207,10 +302,274 @@ namespace Game.Core
         {
             IsGameOver = true;
             _targets.Clear();
+            _popQueue.Clear();
+            _announced.Clear();
+            _announceTimers.Clear();
+            _removalsPending = false;
             GameOver?.Invoke();
             Publish(GameEventKind.GameOver);
         }
 
-        void Publish(GameEventKind kind, Target target = null) => Event?.Invoke(new GameEvent(kind, ElapsedTime, target));
+        void Publish(GameEventKind kind, Target target = null, int value = 0, EvilCue cue = EvilCue.None, string tag = null) =>
+            Event?.Invoke(new GameEvent(kind, ElapsedTime, target, value, cue, tag));
+
+        // ---- Evil bubbles ---------------------------------------------------------------------------------------
+
+        void UpdateTimeScale(float deltaTime)
+        {
+            if (_timeScaleLeft <= 0f) return;
+            _timeScaleLeft -= deltaTime;
+            if (_timeScaleLeft > 0f) return;
+
+            TargetTimeScale = 1f;
+            Publish(GameEventKind.EvilCue, cue: EvilCue.SlowMotionEnd);
+        }
+
+        void UpdateEvil(float deltaTime)
+        {
+            int count = _targets.Count; // bubbles created during the update start moving next tick
+            for (int i = 0; i < count; i++)
+            {
+                var target = _targets[i];
+                if (target.IsRemoved || !target.IsEvil) continue;
+                var evil = target.Evil;
+
+                if (evil.InvincibleTime > 0f) evil.InvincibleTime = Math.Max(0f, evil.InvincibleTime - deltaTime);
+
+                foreach (var behavior in evil.Timed)
+                {
+                    behavior.Update(this, target, deltaTime);
+                    if (IsGameOver) return;
+                }
+                if (target.IsRemoved) continue;
+
+                if (!evil.Teleporting) Move(target, evil, deltaTime);
+                if (IsGameOver) return;
+
+                if (Escaped(target, evil) || target.Age >= target.Lifetime)
+                {
+                    Escape(target);
+                    if (IsGameOver) return;
+                }
+            }
+
+            ProcessPopQueue();
+        }
+
+        void Move(Target target, EvilBubbleState evil, float deltaTime)
+        {
+            float speed = evil.Speed * ((IEvilContext)this).SpeedUnit;
+            float velocityX = (float)Math.Cos(evil.Heading) * speed;
+            float velocityY = (float)Math.Sin(evil.Heading) * speed;
+            foreach (var behavior in evil.Movement) behavior.Move(this, target, deltaTime, ref velocityX, ref velocityY);
+
+            target.X += velocityX * deltaTime;
+            target.Y += velocityY * deltaTime;
+        }
+
+        /// <summary>Bounces off the sides and bottom; the top depends on <see cref="EvilBubbleState.TopEdge"/>. True when it left through the top.</summary>
+        bool Escaped(Target target, EvilBubbleState evil)
+        {
+            float r = target.CurrentRadius;
+            float cos = (float)Math.Cos(evil.Heading), sin = (float)Math.Sin(evil.Heading);
+
+            if (target.X < r) { target.X = r; if (cos < 0f) evil.Heading = (float)Math.PI - evil.Heading; }
+            else if (target.X > Width - r) { target.X = Math.Max(r, Width - r); if (cos > 0f) evil.Heading = (float)Math.PI - evil.Heading; }
+
+            if (target.Y < r) { target.Y = r; if (sin < 0f) evil.Heading = -evil.Heading; }
+
+            switch (evil.TopEdge)
+            {
+                case TopEdgeRule.Escape:
+                    return target.Y - r > Height;
+                case TopEdgeRule.Bounce:
+                    if (target.Y > Height - r) { target.Y = Math.Max(r, Height - r); if (sin > 0f) evil.Heading = -evil.Heading; }
+                    return false;
+                default: // Stop
+                    if (target.Y > Height - r) target.Y = Math.Max(r, Height - r);
+                    return false;
+            }
+        }
+
+        void Escape(Target target)
+        {
+            target.IsRemoved = true;
+            _removalsPending = true;
+            Publish(GameEventKind.EvilEscaped, target);
+            foreach (var behavior in target.Evil.OnEscape)
+            {
+                behavior.OnEscape(this, target);
+                if (IsGameOver) return;
+            }
+        }
+
+        void Announce(EvilBubbleDefinition definition)
+        {
+            _announced.Add(definition);
+            _announceTimers.Add(definition.AnnounceSeconds);
+            Publish(GameEventKind.EvilAnnounced, tag: definition.Id);
+        }
+
+        void UpdateAnnouncements(float deltaTime)
+        {
+            for (int i = _announced.Count - 1; i >= 0; i--)
+            {
+                _announceTimers[i] -= deltaTime;
+                if (_announceTimers[i] > 0f) continue;
+
+                var definition = _announced[i];
+                _announced.RemoveAt(i);
+                _announceTimers.RemoveAt(i);
+                SpawnEvilInZone(definition);
+            }
+        }
+
+        void SpawnEvilInZone(EvilBubbleDefinition definition)
+        {
+            var settings = Config.Evil;
+            float r = Config.TargetRadius * definition.Size;
+            float x = RandomRange(r, Width - r);
+            float y;
+            switch (definition.Zone)
+            {
+                case SpawnZone.Bottom:
+                    y = RandomRange(r, Math.Max(r, Height * settings.BottomZoneTop));
+                    break;
+                case SpawnZone.Middle:
+                    y = RandomRange(Math.Max(r, Height * settings.MiddleZoneBottom), Math.Min(Height - r, Height * settings.MiddleZoneTop));
+                    break;
+                default:
+                    y = RandomRange(r, Height - r);
+                    break;
+            }
+
+            CreateEvil(definition, x, y);
+        }
+
+        Target CreateEvil(EvilBubbleDefinition definition, float x, float y)
+        {
+            float r = Config.TargetRadius * definition.Size;
+            var target = new Target(
+                _nextId++,
+                Math.Min(Math.Max(x, r), Math.Max(r, Width - r)),
+                Math.Min(Math.Max(y, r), Math.Max(r, Height - r)),
+                r,
+                definition.Lifetime,
+                1f) // evil bubbles keep their size
+            {
+                HitPoints = definition.HitPoints,
+            };
+
+            var behaviors = _evilRegistry.CreateBehaviors(definition);
+            target.Evil = new EvilBubbleState(definition, behaviors);
+            foreach (var behavior in behaviors) behavior.Init(this, target);
+
+            _targets.Add(target);
+            TargetSpawned?.Invoke(target);
+            Publish(GameEventKind.TargetSpawned, target, tag: definition.Id);
+            return target;
+        }
+
+        void CountPop()
+        {
+            PopsThisRun++;
+            while (PopsThisRun >= PopsForLevel(Level + 1))
+            {
+                Level++;
+                LevelUp?.Invoke(Level);
+                Publish(GameEventKind.LevelUp);
+            }
+        }
+
+        void ProcessPopQueue()
+        {
+            while (_popQueue.Count > 0 && !IsGameOver)
+            {
+                var target = _popQueue.Dequeue();
+                foreach (var behavior in target.Evil.OnPop)
+                {
+                    behavior.OnPop(this, target);
+                    if (IsGameOver) return;
+                }
+            }
+        }
+
+        void FlushRemovals()
+        {
+            if (!_removalsPending) return;
+            _removalsPending = false;
+            _targets.RemoveAll(_isRemoved);
+        }
+
+        void PopTarget(Target target, bool awardPoints)
+        {
+            if (target.IsRemoved || IsGameOver) return;
+            target.IsRemoved = true;
+            _removalsPending = true;
+
+            int points = awardPoints ? (target.IsEvil ? target.Evil.Definition.Points : Config.PointsPerPop) : 0;
+            Score += points;
+            TargetPopped?.Invoke(target);
+            Publish(GameEventKind.TargetPopped, target, points);
+            CountPop();
+
+            if (target.IsEvil && target.Evil.OnPop.Length > 0) _popQueue.Enqueue(target);
+        }
+
+        // ---- IEvilContext (what evil behaviors may do) ----------------------------------------------------------
+
+        IRandom IEvilContext.Random => _random;
+        float IEvilContext.SpeedUnit => Height * Config.Evil.SpeedUnitFraction;
+        bool IEvilContext.HasLastTap => _hasLastTap;
+        float IEvilContext.LastTapX => _lastTapX;
+        float IEvilContext.LastTapY => _lastTapY;
+
+        /// <summary>Last tap position (play-area units), if any this run; evil eyes and Lucifer react to it.</summary>
+        public bool HasLastTap => _hasLastTap;
+        public float LastTapX => _lastTapX;
+        public float LastTapY => _lastTapY;
+
+        void IEvilContext.AddScore(int delta, Target source)
+        {
+            int before = Score;
+            Score = Math.Max(0, Score + delta);
+            if (Score != before) Publish(GameEventKind.ScoreChanged, source, Score - before);
+        }
+
+        void IEvilContext.LoseLife(Target source)
+        {
+            if (IsGameOver) return;
+            Lives--;
+            Publish(GameEventKind.LifeLost, source, Lives);
+            if (Lives <= 0) EndGame();
+        }
+
+        void IEvilContext.PopTarget(Target target, bool awardPoints) => PopTarget(target, awardPoints);
+
+        void IEvilContext.DestroyTarget(Target target)
+        {
+            if (target.IsRemoved || IsGameOver) return;
+            target.IsRemoved = true;
+            _removalsPending = true;
+            Publish(GameEventKind.TargetDestroyed, target);
+        }
+
+        Target IEvilContext.SpawnEvil(string typeId, float x, float y) =>
+            IsGameOver ? null : CreateEvil(_evilRegistry.Get(typeId), x, y);
+
+        Target IEvilContext.ConvertToEvil(Target target, string typeId)
+        {
+            ((IEvilContext)this).DestroyTarget(target);
+            return ((IEvilContext)this).SpawnEvil(typeId, target.X, target.Y);
+        }
+
+        void IEvilContext.SetTargetTimeScale(float scale, float seconds)
+        {
+            TargetTimeScale = Math.Max(0f, scale);
+            _timeScaleLeft = seconds;
+            if (seconds <= 0f) TargetTimeScale = 1f;
+        }
+
+        void IEvilContext.Cue(EvilCue cue, Target source) => Publish(GameEventKind.EvilCue, source, cue: cue);
     }
 }

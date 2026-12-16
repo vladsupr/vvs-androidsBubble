@@ -1,8 +1,12 @@
 using System;
+using Game.Core.Evil;
 
 namespace Game.Core
 {
-    /// <summary>A tappable circle. Coordinates are in play-area units, origin at bottom-left.</summary>
+    /// <summary>
+    /// A tappable bubble. Coordinates are in play-area units, origin at bottom-left. Normal bubbles stay put and shrink
+    /// until they expire; evil bubbles (<see cref="Evil"/> set) move, keep their size and may take several hits.
+    /// </summary>
     public sealed class Target
     {
         public Target(int id, float x, float y, float baseRadius, float lifetime, float minRadiusFactor)
@@ -16,12 +20,23 @@ namespace Game.Core
         }
 
         public int Id { get; }
-        public float X { get; }
-        public float Y { get; }
+        public float X { get; internal set; }
+        public float Y { get; internal set; }
         public float BaseRadius { get; }
         public float Lifetime { get; }
         public float MinRadiusFactor { get; }
         public float Age { get; internal set; }
+
+        /// <summary>Taps still needed to pop it (1 for normal bubbles).</summary>
+        public int HitPoints { get; internal set; } = 1;
+
+        /// <summary>The evil part (type, behaviors, live state), or null for a normal bubble.</summary>
+        public EvilBubbleState Evil { get; internal set; }
+
+        public bool IsEvil => Evil != null;
+
+        /// <summary>Already popped, destroyed or escaped this tick; dropped from <see cref="TapPopGame.Targets"/> before the tick ends.</summary>
+        public bool IsRemoved { get; internal set; }
 
         /// <summary>0 when spawned, 1 when about to expire.</summary>
         public float Progress => Lifetime <= 0f ? 1f : Math.Min(1f, Math.Max(0f, Age / Lifetime));

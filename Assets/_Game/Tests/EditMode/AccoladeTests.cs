@@ -66,7 +66,7 @@ namespace Game.Tests
             game.Restart();
             game.Tick(0.01f);       // spawn at the centre (5, 5)
             game.TryTap(5f, 5f);    // pop
-            game.TryTap(0f, 0f);    // empty tap: no event
+            game.TryTap(0f, 0f);    // empty tap: a missed tap
             game.Tick(2.5f);        // second spawn...
             game.Tick(1.1f);        // ...expires: last life lost
 
@@ -75,6 +75,7 @@ namespace Game.Tests
                 GameEventKind.RunStarted,
                 GameEventKind.TargetSpawned,
                 GameEventKind.TargetPopped,
+                GameEventKind.TapMissed,
                 GameEventKind.TargetSpawned,
                 GameEventKind.TargetExpired,
                 GameEventKind.GameOver,

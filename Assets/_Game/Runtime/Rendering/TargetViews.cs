@@ -14,6 +14,7 @@ namespace Game.Runtime.Rendering
     /// <summary>
     /// Pooled 3D "creatures" mirroring <see cref="TapPopGame.Targets"/>: a lit sphere with googly eyes
     /// that follow the last tap, a bouncy spawn, idle wobble, and panic shaking before expiring.
+    /// Evil bubbles are skipped: <see cref="Game.Runtime.Evil.EvilBubbleViews"/> draws those.
     /// </summary>
     public sealed class TargetViews
     {
@@ -61,6 +62,7 @@ namespace Game.Runtime.Rendering
             for (int i = 0; i < targets.Count; i++)
             {
                 var target = targets[i];
+                if (target.IsEvil) continue;
                 _seen.Add(target.Id);
 
                 if (!_active.TryGetValue(target.Id, out var view))

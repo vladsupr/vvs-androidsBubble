@@ -1,3 +1,5 @@
+using Game.Core.Evil;
+
 namespace Game.Core
 {
     /// <summary>The spawn pace (targets per second) reached at a given level.</summary>
@@ -20,8 +22,12 @@ namespace Game.Core
     public sealed class GameConfig
     {
         public int StartLives = 3;
-        public int PointsPerPop = 1;
+        /// <summary>Points for a normal pop (evil bubbles have their own, from 15 to 666).</summary>
+        public int PointsPerPop = 10;
         public int MaxTargets = 8;
+
+        /// <summary>Evil bubbles: types, share of spawns and pacing. Set <c>Evil.Enabled = false</c> for the plain game.</summary>
+        public EvilSettings Evil = new EvilSettings();
 
         /// <summary>
         /// Pops needed to go from level n to n + 1 are <c>LevelStepBase + LevelStepGrowth * n</c> (9, 11, 13, ...).
