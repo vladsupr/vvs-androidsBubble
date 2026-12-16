@@ -16,12 +16,17 @@ corner. START SHALL begin a new run; the others SHALL open their screens.
 - **THEN** the main menu is shown with START, HIGH SCORES and the settings icon
 
 ### Requirement: Every secondary screen returns to the menu
-The High Scores and Settings screens SHALL each have a BACK button that returns to the main menu. Returning to
-the menu SHALL remove any targets left on screen.
+The High Scores and Settings screens SHALL each have a BACK button. BACK on High Scores, and on Settings opened from
+the main menu, SHALL return to the main menu; BACK on Settings opened from the pause screen SHALL return to the
+pause screen. Returning to the menu SHALL remove any targets left on screen.
 
 #### Scenario: Back from Settings
-- **WHEN** the player taps BACK on the Settings screen
+- **WHEN** the player opened Settings from the main menu and taps BACK
 - **THEN** the main menu is shown
+
+#### Scenario: Back from Settings opened while paused
+- **WHEN** the player opened Settings from the pause screen and taps BACK
+- **THEN** the pause screen is shown and the run is still paused
 
 ### Requirement: Game-over screen
 When a run ends, a game-over screen SHALL show the final score and its ranking with PLAY AGAIN and MAIN MENU
@@ -32,12 +37,16 @@ buttons. The buttons SHALL ignore taps for the first 0.6 seconds so a last frant
 - **THEN** nothing happens, and a tap after that starts a new run
 
 ### Requirement: Back button
-The back button (Android) or Escape key SHALL return to the main menu from High Scores, Settings and the
-game-over screen, and pause or resume during a run.
+The back button (Android) or Escape key SHALL do the same as BACK on High Scores, Settings and the game-over screen
+(returning to the main menu, or to the pause screen for Settings opened from it), and pause or resume during a run.
 
 #### Scenario: Back from High Scores
 - **WHEN** the player presses back on the High Scores screen
 - **THEN** the main menu is shown
+
+#### Scenario: Back from Settings opened while paused
+- **WHEN** the player presses back on Settings opened from the pause screen
+- **THEN** the pause screen is shown
 
 ### Requirement: Quitting follows platform rules
 On Android, pressing back on the main menu SHALL close the app. On iOS the app SHALL never close itself.

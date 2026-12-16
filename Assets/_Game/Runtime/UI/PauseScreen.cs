@@ -6,7 +6,7 @@ namespace Game.Runtime.UI
 {
     /// <summary>
     /// Pause overlay: a blurred snapshot of the scene under a milky, grainy tint (frosted glass), the word
-    /// "PAUSED", and a resume icon in the same spot as the HUD's pause icon.
+    /// "PAUSED", a resume icon in the same spot as the HUD's pause icon, and a settings (gear) icon top-right.
     /// Covers the whole screen, while its controls stay inside the safe area (<see cref="Content"/>).
     /// </summary>
     public sealed class PauseScreen : UiScreen
@@ -45,10 +45,13 @@ namespace Game.Runtime.UI
 
             UiFactory.CreateCornerIconButton(Content, "Resume Icon", ProceduralSprites.CreatePlay(),
                 HudScreen.PauseIconSize, HudScreen.PauseIconMargin, () => ResumeClicked?.Invoke(), topLeft: true);
+            UiFactory.CreateCornerIconButton(Content, "Settings Icon", ProceduralSprites.CreateGear(),
+                HudScreen.PauseIconSize, HudScreen.PauseIconMargin, () => SettingsClicked?.Invoke(), topLeft: false);
         }
 
         public event Action ResumeClicked;
         public event Action MainMenuClicked;
+        public event Action SettingsClicked;
 
         /// <summary>Safe-area container for the controls; kept in sync by <see cref="UiRoot"/>.</summary>
         public RectTransform Content { get; }
@@ -57,9 +60,13 @@ namespace Game.Runtime.UI
         public void Show(Texture blurredScene)
         {
             SetBlurredScene(blurredScene);
+            SetControlsVisible(true);
             _grain.uvRect = new Rect(0f, 0f, Screen.width / GrainTileSize, Screen.height / GrainTileSize);
             ShowRoot();
         }
+
+        /// <summary>Hides the title and buttons but keeps the frosted glass, e.g. while Settings is open on top.</summary>
+        public void SetControlsVisible(bool visible) => Content.gameObject.SetActive(visible);
 
         public void SetBlurredScene(Texture blurredScene)
         {

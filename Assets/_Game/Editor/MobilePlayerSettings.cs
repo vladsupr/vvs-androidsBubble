@@ -25,7 +25,15 @@ namespace Game.Editor
             PlayerSettings.companyName = CompanyName;
             PlayerSettings.productName = ProductName;
             PlayerSettings.bundleVersion = Version;
+            // Always portrait: no auto-rotation (not even upside down), no resizable window, full screen on iPad
+            // (iPad multitasking would otherwise force every orientation). GameController also locks it at runtime.
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            PlayerSettings.allowedAutorotateToPortrait = true;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = false;
+            PlayerSettings.allowedAutorotateToLandscapeRight = false;
+            PlayerSettings.Android.resizableWindow = false;
+            PlayerSettings.iOS.requiresFullScreen = true;
 
             // Shared: same id, same scripting backend (IL2CPP is required on iOS and for Google Play 64-bit).
             foreach (var target in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS })

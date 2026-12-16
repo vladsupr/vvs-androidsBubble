@@ -64,6 +64,7 @@ namespace Game.Runtime
 
         Phase _phase;
         bool _glassCapturePending;
+        bool _settingsOverPause; // Settings was opened from the pause screen: BACK returns there
         float _gameOverTime;
         int _lastRank;
         float _lastVolumePreviewTime;
@@ -77,6 +78,7 @@ namespace Game.Runtime
             // Mobile defaults to 30 fps; ask for 60.
             Application.targetFrameRate = targetFrameRate;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            LockPortrait();
 
             _cameraRig = new CameraRig(GetOrCreateCamera(), halfVisibleHeight, Backdrop.SkyBottom);
             SetupLighting();
@@ -121,7 +123,8 @@ namespace Game.Runtime
             _ui.Settings.VolumeChanged += OnVolumeChanged;
             _ui.Settings.SoundToggled += OnSoundToggled;
             _ui.Settings.VibrationToggled += OnVibrationToggled;
-            _ui.Settings.BackClicked += ShowMainMenu;
+            _ui.Settings.BackClicked += CloseSettings;
+            _ui.Pause.SettingsClicked += ShowSettingsOverPause;
 
             ApplySettings();
             RefreshLayoutIfNeeded();
@@ -205,7 +208,7 @@ namespace Game.Runtime
         // After every Update (so the scene is final for this frame) and outside rendering.
         void LateUpdate()
         {
-            if (!_glassCapturePending || _phase != Phase.Paused) return;
+            if (!_glassCapturePending || (_phase != Phase.Paused && !_settingsOverPause)) return;
             _glassCapturePending = false;
             _ui.Pause.SetBlurredScene(_glass.Capture(_cameraRig.Camera));
         }
@@ -234,12 +237,43 @@ namespace Game.Runtime
         void ShowSettings()
         {
             _phase = Phase.Settings;
+            _settingsOverPause = false;
             _ui.HideAll();
             _ui.Settings.Show(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
         }
 
+        /// <summary>Settings on top of the frosted glass; the run stays frozen underneath.</summary>
+        void ShowSettingsOverPause()
+        {
+            if (_phase != Phase.Paused) return;
+
+            _phase = Phase.Settings;
+            _settingsOverPause = true;
+            _ui.Pause.SetControlsVisible(false);
+            AudioListener.pause = false; // so the volume preview is heard; time stays stopped
+            _ui.Settings.Show(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
+        }
+
+        /// <summary>BACK on Settings: to the pause screen if it was opened from there, otherwise to the main menu.</summary>
+        void CloseSettings()
+        {
+            if (!_settingsOverPause)
+            {
+                ShowMainMenu();
+                return;
+            }
+
+            _settings.Save(); // no-op unless something changed
+            _settingsOverPause = false;
+            _phase = Phase.Paused;
+            _ui.Settings.Hide();
+            AudioListener.pause = true;
+            _ui.Pause.SetControlsVisible(true);
+        }
+
         void StartRun()
         {
+            _settingsOverPause = false;
             SetFrozen(false);
             _phase = Phase.Playing;
             _game.Restart();
@@ -279,7 +313,17 @@ namespace Game.Runtime
         /// <summary>Render textures can lose their contents while the app is in the background.</summary>
         void RecaptureGlassIfPaused()
         {
-            if (_phase == Phase.Paused) _glassCapturePending = true;
+            if (_phase == Phase.Paused || _settingsOverPause) _glassCapturePending = true;
+        }
+
+        /// <summary>Always portrait, whatever the build settings or device rotation lock say.</summary>
+        static void LockPortrait()
+        {
+            Screen.autorotateToPortrait = true;
+            Screen.autorotateToPortraitUpsideDown = false;
+            Screen.autorotateToLandscapeLeft = false;
+            Screen.autorotateToLandscapeRight = false;
+            Screen.orientation = ScreenOrientation.Portrait;
         }
 
         /// <summary>Stops animations, effects and sounds while paused; the game logic isn't ticked either.</summary>
@@ -303,8 +347,10 @@ namespace Game.Runtime
                 case Phase.Paused:
                     ResumeRun();
                     break;
-                case Phase.HighScores:
                 case Phase.Settings:
+                    CloseSettings();
+                    break;
+                case Phase.HighScores:
                 case Phase.GameOver:
                     ShowMainMenu();
                     break;
