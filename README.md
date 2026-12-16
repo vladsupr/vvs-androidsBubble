@@ -32,7 +32,7 @@ Assets/
                                        No UnityEngine, so it runs on every platform and in unit tests.
     Runtime/     Game.Runtime.asmdef   Thin Unity adapter: rendering, input, screen flow, safe area. Shared by both platforms.
       UI/                              Code-built uGUI screens: Main Menu, Settings, High Scores, HUD, Pause, Game Over, comic popups.
-      Rendering/                       3D look: perspective camera rig, googly-eyed targets, shatter effects, backdrop, frosted-glass pause blur.
+      Rendering/                       3D look: perspective camera rig, googly-eyed targets, shatter effects, sky with drifting 3D clouds, frosted-glass pause blur.
       Audio/                           Procedurally synthesized cartoon SFX (no audio files needed).
     Resources/Materials/GameLit.mat    Created by the editor setup; makes sure the lit shader ships in builds.
       Platform/                        The ONLY platform-specific C#: interfaces + #if UNITY_ANDROID / UNITY_IOS.

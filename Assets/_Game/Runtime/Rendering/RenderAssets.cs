@@ -16,6 +16,7 @@ namespace Game.Runtime.Rendering
 
         readonly MaterialPropertyBlock _block = new MaterialPropertyBlock();
         readonly int _colorId = Shader.PropertyToID("_Color");
+        readonly int _glossinessId = Shader.PropertyToID("_Glossiness");
         readonly bool _ownsMaterial;
 
         public RenderAssets()
@@ -37,7 +38,8 @@ namespace Game.Runtime.Rendering
         public Mesh Cube { get; }
         public Material Lit { get; }
 
-        public MeshRenderer CreatePiece(Transform parent, string name, Mesh mesh, Color color)
+        /// <param name="smoothness">Overrides the material's glossiness (0 = matte) for this renderer only.</param>
+        public MeshRenderer CreatePiece(Transform parent, string name, Mesh mesh, Color color, float? smoothness = null)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -48,13 +50,15 @@ namespace Game.Runtime.Rendering
             renderer.shadowCastingMode = ShadowCastingMode.Off; // cheap on mobile
             renderer.receiveShadows = false;
             renderer.lightProbeUsage = LightProbeUsage.Off;
-            SetColor(renderer, color);
+            SetColor(renderer, color, smoothness);
             return renderer;
         }
 
-        public void SetColor(Renderer renderer, Color color)
+        public void SetColor(Renderer renderer, Color color, float? smoothness = null)
         {
+            _block.Clear(); // the block is shared: don't leak one renderer's overrides into the next
             _block.SetColor(_colorId, color);
+            if (smoothness.HasValue) _block.SetFloat(_glossinessId, smoothness.Value);
             renderer.SetPropertyBlock(_block);
         }
 

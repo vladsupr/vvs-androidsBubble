@@ -28,10 +28,13 @@ namespace Game.Runtime
         /// <summary>Blocks game-over buttons briefly so a frantic tap at the moment of death doesn't hit one.</summary>
         const float GameOverInputDelay = 0.6f;
 
+        /// <summary>Empty space kept free of targets, as fractions of the safe-area height.</summary>
+        const float PlayAreaTopGap = 0.04f;       // between the HUD band (score, pause, best) and the targets
+        const float PlayAreaBottomMargin = 0.06f; // above the bottom edge
+
         [SerializeField] int targetFrameRate = 60;
         [SerializeField, FormerlySerializedAs("cameraOrthographicSize"), Tooltip("Half the visible height of the play plane, in world units")]
         float halfVisibleHeight = 8f;
-        [SerializeField] Color backgroundColor = new Color(0.08f, 0.09f, 0.14f);
         [SerializeField, Tooltip("0 = new random seed every run")] int randomSeed;
 
         readonly List<Vector2> _presses = new List<Vector2>();
@@ -67,7 +70,7 @@ namespace Game.Runtime
             Application.targetFrameRate = targetFrameRate;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
 
-            _cameraRig = new CameraRig(GetOrCreateCamera(), halfVisibleHeight, backgroundColor);
+            _cameraRig = new CameraRig(GetOrCreateCamera(), halfVisibleHeight, Backdrop.SkyBottom);
             SetupLighting();
 
             var store = new PlayerPrefsStore();
@@ -84,7 +87,7 @@ namespace Game.Runtime
             _game.GameOver += OnGameOver;
 
             _renderAssets = new RenderAssets();
-            _backdrop = new Backdrop(transform, _renderAssets);
+            _backdrop = new Backdrop(transform, _renderAssets, _cameraRig.Camera);
             _views = new TargetViews(transform, _renderAssets);
             _effects = new Effects(transform, _renderAssets);
             _glass = new FrostedGlass();
@@ -170,7 +173,7 @@ namespace Game.Runtime
 
             _views.Sync(_game.Targets, _areaOrigin, Time.time);
             _effects.Update(dt);
-            _backdrop.Update(Time.time);
+            _backdrop.Update(Time.time, dt);
             _cameraRig.Update(dt);
             _ui.Popups.Update(Time.unscaledDeltaTime);
             _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
@@ -420,10 +423,16 @@ namespace Game.Runtime
             _appliedScreenSize = screenSize;
             _appliedSafeArea = safe;
 
-            float width = max.x - min.x;
-            float height = (max.y - min.y) * (1f - HudScreen.ReservedHeight); // top band is for the HUD
+            // Targets look bigger than their hit radius (pop-in overshoot, wobble, perspective), so keep a gap
+            // below the HUD band and above the bottom edge (gesture bar / navigation buttons).
+            float safeHeight = max.y - min.y;
+            float bottom = min.y + safeHeight * PlayAreaBottomMargin;
+            float top = max.y - safeHeight * (HudScreen.ReservedHeight + PlayAreaTopGap);
 
-            _areaOrigin = new Vector2(min.x, min.y);
+            float width = max.x - min.x;
+            float height = top - bottom;
+
+            _areaOrigin = new Vector2(min.x, bottom);
             _areaSize = new Vector2(Mathf.Max(0.01f, width), Mathf.Max(0.01f, height));
             _game.SetPlayArea(_areaSize.x, _areaSize.y);
             _ui.ApplySafeArea(safe, screenSize);

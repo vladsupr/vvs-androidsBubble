@@ -34,7 +34,7 @@ namespace Game.Runtime.UI
 
             var title = UiFactory.CreateText(Content, "Title", "PAUSED", 150, TextAnchor.MiddleCenter,
                 new Vector2(0f, 0.56f), new Vector2(1f, 0.7f));
-            var shadow = title.gameObject.AddComponent<Shadow>();
+            var shadow = title.GetComponent<Shadow>(); // added by UiFactory; make it stronger for the big title
             shadow.effectColor = new Color(0f, 0f, 0f, 0.35f);
             shadow.effectDistance = new Vector2(4f, -6f);
 

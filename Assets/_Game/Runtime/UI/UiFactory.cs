@@ -78,6 +78,11 @@ namespace Game.Runtime.UI
             text.horizontalOverflow = HorizontalWrapMode.Wrap;
             text.verticalOverflow = VerticalWrapMode.Overflow;
             text.raycastTarget = false;
+
+            // Soft drop shadow keeps white text readable on the light sky.
+            var shadow = rect.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.05f, 0.15f, 0.35f, 0.35f);
+            shadow.effectDistance = new Vector2(3f, -4f);
             return text;
         }
 
