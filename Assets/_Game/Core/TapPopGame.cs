@@ -19,8 +19,7 @@ namespace Game.Core
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _random = random ?? throw new ArgumentNullException(nameof(random));
-            if (config.MinSpawnInterval <= 0f)
-                throw new ArgumentOutOfRangeException(nameof(config), "MinSpawnInterval must be > 0");
+            ValidateSpawnPace(config.SpawnPace);
             SetPlayArea(width, height);
             Restart();
         }
@@ -39,9 +38,46 @@ namespace Game.Core
         public bool IsGameOver { get; private set; }
         public float ElapsedTime { get; private set; }
 
-        public float CurrentSpawnInterval =>
-            Math.Max(Config.MinSpawnInterval,
-                Config.InitialSpawnInterval - Config.SpawnIntervalDecayPerSecond * ElapsedTime);
+        /// <summary>
+        /// Targets per second right now: linear between the surrounding <see cref="GameConfig.SpawnPace"/>
+        /// checkpoints, the first pace before the first checkpoint, the last pace after the last one.
+        /// </summary>
+        public float CurrentSpawnRate
+        {
+            get
+            {
+                var pace = Config.SpawnPace;
+                if (ElapsedTime <= pace[0].TimeSeconds) return pace[0].PerSecond;
+
+                for (int i = 1; i < pace.Length; i++)
+                {
+                    if (ElapsedTime > pace[i].TimeSeconds) continue;
+                    var from = pace[i - 1];
+                    var to = pace[i];
+                    float t = (ElapsedTime - from.TimeSeconds) / (to.TimeSeconds - from.TimeSeconds);
+                    return from.PerSecond + (to.PerSecond - from.PerSecond) * t;
+                }
+
+                return pace[pace.Length - 1].PerSecond;
+            }
+        }
+
+        /// <summary>Seconds until the next spawn at the current pace.</summary>
+        public float CurrentSpawnInterval => 1f / CurrentSpawnRate;
+
+        static void ValidateSpawnPace(SpawnPaceCheckpoint[] pace)
+        {
+            if (pace == null || pace.Length == 0)
+                throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), "At least one checkpoint is required");
+
+            for (int i = 0; i < pace.Length; i++)
+            {
+                if (!(pace[i].PerSecond > 0f)) // also rejects NaN
+                    throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), $"Checkpoint {i}: PerSecond must be > 0");
+                if (i > 0 && !(pace[i].TimeSeconds > pace[i - 1].TimeSeconds))
+                    throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), $"Checkpoint {i}: times must strictly increase");
+            }
+        }
 
         public void SetPlayArea(float width, float height)
         {

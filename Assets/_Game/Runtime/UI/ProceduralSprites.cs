@@ -26,6 +26,18 @@ namespace Game.Runtime.UI
             return CreateSprite("Circle", size, (dx, dy) => Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f));
         }
 
+        /// <summary>Soft white glow: alpha falls smoothly from the centre to 0 at the edge (no hard rim).</summary>
+        public static Sprite CreateGlow(int size = 64)
+        {
+            float radius = size * 0.5f;
+            return CreateSprite("Glow", size, (dx, dy) =>
+            {
+                float d = Mathf.Clamp01(Mathf.Sqrt(dx * dx + dy * dy) / radius);
+                float falloff = 1f - d * d * (3f - 2f * d); // smoothstep from 1 at the centre to 0 at the edge
+                return falloff * falloff;
+            });
+        }
+
         /// <summary>Two vertical bars.</summary>
         public static Sprite CreatePause(int size = 128)
         {

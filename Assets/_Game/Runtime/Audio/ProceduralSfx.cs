@@ -12,31 +12,52 @@ namespace Game.Runtime.Audio
     {
         const int SampleRate = 44100;
 
+        /// <summary>The spawn tick sits far below the other sounds: background texture, not an event.</summary>
+        const float TickVolume = 0.12f;
+
         readonly AudioSource _source;
+        readonly AudioSource _tickSource; // separate, so retuning one never warbles sounds still playing on the other
         readonly AudioClip _pop;
         readonly AudioClip _sad;
         readonly AudioClip _gameOver;
+        readonly AudioClip _tick;
 
         public ProceduralSfx(GameObject host)
         {
-            _source = host.AddComponent<AudioSource>();
-            _source.playOnAwake = false;
-            _source.spatialBlend = 0f;
+            _source = CreateSource(host);
+            _tickSource = CreateSource(host);
 
             _pop = CreateSweep("Pop", 0.11f, 1100f, 250f, 0.5f, vibrato: 0f, noise: 0.35f, seed: 1);
             _sad = CreateSweep("Sad", 0.4f, 320f, 110f, 0.45f, vibrato: 0.08f, noise: 0f, seed: 2);
             _gameOver = CreateSweep("GameOver", 0.9f, 280f, 55f, 0.5f, vibrato: 0.1f, noise: 0.05f, seed: 3);
+            _tick = CreateSweep("Tick", 0.025f, 3200f, 2600f, 0.5f, vibrato: 0f, noise: 0.2f, seed: 4);
         }
 
         public void Pop() => Play(_pop, UnityEngine.Random.Range(0.85f, 1.35f));
         public void Sad() => Play(_sad, UnityEngine.Random.Range(0.9f, 1.1f));
         public void GameOver() => Play(_gameOver, 1f);
 
+        /// <summary>Very quiet click when a target appears.</summary>
+        public void Tick()
+        {
+            _tickSource.pitch = UnityEngine.Random.Range(0.97f, 1.03f);
+            _tickSource.PlayOneShot(_tick, TickVolume);
+        }
+
         public void Dispose()
         {
             Object.Destroy(_pop);
             Object.Destroy(_sad);
             Object.Destroy(_gameOver);
+            Object.Destroy(_tick);
+        }
+
+        static AudioSource CreateSource(GameObject host)
+        {
+            var source = host.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            return source;
         }
 
         void Play(AudioClip clip, float pitch)

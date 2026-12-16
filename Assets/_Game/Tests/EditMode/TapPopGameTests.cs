@@ -109,24 +109,73 @@ namespace Game.Tests
             Assert.That(target.CurrentRadius, Is.EqualTo(0.75f).Within(1e-3));
         }
 
-        [Test]
-        public void SpawnInterval_SpeedsUpAndIsClamped()
+        // Targets never expire, so long ticks only advance play time.
+        static GameConfig LongLivedTargets() => new GameConfig { TargetLifetime = 100000f };
+
+        [TestCase(0f, 0.5f)]      // start: one target every 2 s
+        [TestCase(150f, 1.25f)]   // halfway to 5 minutes: linear in rate
+        [TestCase(300f, 2f)]      // 5 minutes
+        [TestCase(450f, 2.5f)]    // halfway to 10 minutes
+        [TestCase(600f, 3f)]      // 10 minutes
+        [TestCase(1200f, 3f)]     // capped: never faster after 10 minutes
+        public void SpawnPace_FollowsDefaultCheckpoints(float playSeconds, float expectedPerSecond)
         {
-            var config = new GameConfig
-            {
-                InitialSpawnInterval = 1f,
-                MinSpawnInterval = 0.35f,
-                SpawnIntervalDecayPerSecond = 0.01f,
-                TargetLifetime = 100000f,
-            };
-            var game = CreateGame(config);
-            Assert.That(game.CurrentSpawnInterval, Is.EqualTo(1f).Within(1e-4));
+            var game = CreateGame(LongLivedTargets());
+            if (playSeconds > 0f) game.Tick(playSeconds);
 
-            game.Tick(10f);
-            Assert.That(game.CurrentSpawnInterval, Is.EqualTo(0.9f).Within(1e-4));
+            Assert.That(game.ElapsedTime, Is.EqualTo(playSeconds).Within(1e-3));
+            Assert.That(game.CurrentSpawnRate, Is.EqualTo(expectedPerSecond).Within(1e-4));
+            Assert.That(game.CurrentSpawnInterval, Is.EqualTo(1f / expectedPerSecond).Within(1e-4));
+        }
 
+        [Test]
+        public void SpawnPace_RestartGoesBackToTheSlowestPace()
+        {
+            var game = CreateGame(LongLivedTargets());
+            game.Tick(420f);
+            Assume.That(game.CurrentSpawnRate, Is.GreaterThan(2f));
+
+            game.Restart();
+
+            Assert.That(game.CurrentSpawnRate, Is.EqualTo(0.5f).Within(1e-4));
+        }
+
+        [Test]
+        public void SpawnPace_FirstTargetIsImmediateAndTheNextFollowsTheInterval()
+        {
+            var game = CreateGame(LongLivedTargets());
+
+            game.Tick(0.01f);
+            Assert.That(game.Targets.Count, Is.EqualTo(1), "first target appears on the first tick");
+
+            game.Tick(1.9f);
+            Assert.That(game.Targets.Count, Is.EqualTo(1), "next target waits ~2 s at the starting pace");
+
+            game.Tick(0.2f);
+            Assert.That(game.Targets.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SpawnPace_InvalidCheckpointsAreRejected()
+        {
+            GameConfig With(params SpawnPaceCheckpoint[] pace) => new GameConfig { SpawnPace = pace };
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(With()));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(new GameConfig { SpawnPace = null }));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(With(new SpawnPaceCheckpoint(0f, 0f))));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                CreateGame(With(new SpawnPaceCheckpoint(0f, 1f), new SpawnPaceCheckpoint(0f, 2f))));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                CreateGame(With(new SpawnPaceCheckpoint(10f, 1f), new SpawnPaceCheckpoint(5f, 2f))));
+        }
+
+        [Test]
+        public void SpawnPace_SingleCheckpointIsAConstantPace()
+        {
+            var game = CreateGame(new GameConfig { SpawnPace = new[] { new SpawnPaceCheckpoint(0f, 4f) }, TargetLifetime = 100000f });
             game.Tick(1000f);
-            Assert.That(game.CurrentSpawnInterval, Is.EqualTo(0.35f).Within(1e-4));
+
+            Assert.That(game.CurrentSpawnRate, Is.EqualTo(4f).Within(1e-4));
         }
 
         [Test]

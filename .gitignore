@@ -50,6 +50,5 @@ crashlytics-build.properties
 Thumbs.db
 
 # Local output / tool caches
-/[Aa]pks/
 /[Pp]rofilerCaptures/
 /.utmp/

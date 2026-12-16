@@ -82,6 +82,7 @@ namespace Game.Runtime
 
             int seed = randomSeed != 0 ? randomSeed : Environment.TickCount;
             _game = new TapPopGame(new GameConfig(), new SystemRandom(seed), 1f, 1f);
+            _game.TargetSpawned += OnTargetSpawned;
             _game.TargetPopped += OnTargetPopped;
             _game.TargetExpired += OnTargetExpired;
             _game.GameOver += OnGameOver;
@@ -139,6 +140,7 @@ namespace Game.Runtime
         {
             if (_game != null)
             {
+                _game.TargetSpawned -= OnTargetSpawned;
                 _game.TargetPopped -= OnTargetPopped;
                 _game.TargetExpired -= OnTargetExpired;
                 _game.GameOver -= OnGameOver;
@@ -176,6 +178,7 @@ namespace Game.Runtime
             _backdrop.Update(Time.time, dt);
             _cameraRig.Update(dt);
             _ui.Popups.Update(Time.unscaledDeltaTime);
+            _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused
             _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
         }
 
@@ -195,6 +198,7 @@ namespace Game.Runtime
             SetFrozen(false);
             _phase = Phase.MainMenu;
             _game.Restart(); // clears any leftover targets
+            _ui.SpawnFlashes.Clear(); // e.g. frozen mid-fade when quitting from the pause screen
             _ui.HideAll();
             _ui.MainMenu.Show(_highScores.Best);
         }
@@ -335,6 +339,18 @@ namespace Game.Runtime
             if (!_cameraRig.TryScreenToPlane(screenPosition, out var world)) return;
             _views.LookAt(world); // every creature stares at your finger
             _game.TryTap(world.x - _areaOrigin.x, world.y - _areaOrigin.y);
+        }
+
+        /// <summary>Subtle cue for every new target: a barely audible tick and a faint glow where it appears.</summary>
+        void OnTargetSpawned(Target target)
+        {
+            Vector3 world = ToWorld(target);
+            Camera cam = _cameraRig.Camera;
+            Vector2 centre = cam.WorldToScreenPoint(world);
+            Vector2 edge = cam.WorldToScreenPoint(world + Vector3.right * target.BaseRadius);
+
+            _ui.SpawnFlashes.Spawn(centre, Vector2.Distance(centre, edge), TargetViews.ColorFor(target.Id));
+            _sfx.Tick();
         }
 
         void OnTargetPopped(Target target)

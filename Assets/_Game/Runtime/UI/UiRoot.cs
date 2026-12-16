@@ -11,6 +11,10 @@ namespace Game.Runtime.UI
         {
             UiFactory.EnsureEventSystem();
             var canvas = UiFactory.CreateCanvas(parent, "UI");
+
+            // First child = drawn first: spawn flashes sit above the 3D scene but below the HUD and all screens.
+            SpawnFlashes = new SpawnFlashes(UiFactory.CreateRect(canvas.transform, "Spawn Flashes", Vector2.zero, Vector2.one));
+
             _safeArea = UiFactory.CreateRect(canvas.transform, "Safe Area", Vector2.zero, Vector2.one);
 
             Hud = new HudScreen(_safeArea);
@@ -27,6 +31,7 @@ namespace Game.Runtime.UI
         }
 
         public ComicPopups Popups { get; }
+        public SpawnFlashes SpawnFlashes { get; }
 
         public HudScreen Hud { get; }
         public MainMenuScreen MainMenu { get; }
