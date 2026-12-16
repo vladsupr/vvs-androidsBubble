@@ -7,19 +7,17 @@ a fresh run.
 
 ## Requirements
 
-### Requirement: Each pop scores a point
-Every popped target SHALL add 1 point (the default) to the score of the current run.
-
-#### Scenario: Pop
-- **WHEN** the player pops a target
-- **THEN** the score increases by 1
-
 ### Requirement: Each miss costs a life
-A run SHALL start with 3 lives (the default), and every expired target SHALL cost one life.
+A run SHALL start with 3 lives (the default), and every expired normal bubble SHALL cost one life. Evil bubbles SHALL
+cost lives only through their own penalties (see evil-bubbles).
 
 #### Scenario: Miss
-- **WHEN** a target expires with 3 lives left
+- **WHEN** a normal bubble expires with 3 lives left
 - **THEN** the player has 2 lives left and the run continues
+
+#### Scenario: Evil escape without penalty
+- **WHEN** a Wraith escapes with 3 lives left
+- **THEN** the player still has 3 lives
 
 ### Requirement: Losing the last life ends the run
 When the last life is lost, the run SHALL end immediately: all remaining targets are removed, no more targets
@@ -42,3 +40,18 @@ Starting a run SHALL reset the score to 0, restore all lives, clear every target
 #### Scenario: Play again
 - **WHEN** the player starts a new run after a game over
 - **THEN** the score is 0, lives are full and the screen has no leftover targets
+
+### Requirement: Each normal pop scores ten points
+Every popped normal bubble SHALL add 10 points (the default) to the score of the current run. Evil bubbles SHALL
+score their own points (see evil-bubbles).
+
+#### Scenario: Normal pop
+- **WHEN** the player pops a normal bubble
+- **THEN** the score increases by 10
+
+### Requirement: Score never drops below zero
+Points taken away by evil bubbles SHALL never make the score negative; the score SHALL stop at 0.
+
+#### Scenario: Imp steals from a small score
+- **WHEN** an Imp escapes while the score is 20
+- **THEN** the score becomes 0
