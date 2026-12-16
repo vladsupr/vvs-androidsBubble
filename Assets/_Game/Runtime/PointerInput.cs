@@ -55,5 +55,17 @@ namespace Game.Runtime
             return Input.GetKeyDown(KeyCode.Escape);
 #endif
         }
+
+        /// <summary>Development helper: the A key previews the next accolade (Editor and development builds only).</summary>
+        public static bool DebugNextAccoladePressedThisFrame()
+        {
+            if (!Debug.isDebugBuild) return false; // true in the Editor and in development builds
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            return keyboard != null && keyboard.aKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.A);
+#endif
+        }
     }
 }

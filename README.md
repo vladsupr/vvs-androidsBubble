@@ -33,8 +33,10 @@ Assets/
     Runtime/     Game.Runtime.asmdef   Thin Unity adapter: rendering, input, screen flow, safe area. Shared by both platforms.
       UI/                              Code-built uGUI screens: Main Menu, Settings, High Scores, HUD, Pause, Game Over, comic popups.
       Rendering/                       3D look: perspective camera rig, googly-eyed targets, shatter effects, sky with drifting 3D clouds, frosted-glass pause blur.
-      Audio/                           Procedurally synthesized cartoon SFX (no audio files needed).
+      Audio/                           Procedurally synthesized cartoon SFX, plus the accolade clip player.
+      Accolades/                       Streak praise phrases ("Good!" … "LEGENDARY!!!"): effects drawn behind the bubbles.
     Resources/Materials/GameLit.mat    Created by the editor setup; makes sure the lit shader ships in builds.
+    Resources/Audio/Accolades/         CC0 sound clips by Kenney, see THIRD_PARTY_NOTICES.md.
       Platform/                        The ONLY platform-specific C#: interfaces + #if UNITY_ANDROID / UNITY_IOS.
     Editor/      Game.Editor.asmdef    Scene bootstrap, one PlayerSettings source of truth, build pipeline.
     Tests/EditMode/                    NUnit tests for Core.

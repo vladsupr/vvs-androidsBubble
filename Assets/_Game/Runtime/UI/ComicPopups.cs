@@ -8,6 +8,9 @@ namespace Game.Runtime.UI
     public sealed class ComicPopups
     {
         const float Duration = 0.75f;
+        const int BaseFontSize = 96;
+        const float BaseRise = 140f;
+        const float BaseOutline = 5f;
 
         sealed class Popup
         {
@@ -18,6 +21,7 @@ namespace Game.Runtime.UI
             public float Age;
             public float Tilt;
             public Color Color;
+            public float Scale;
         }
 
         readonly RectTransform _layer;
@@ -26,7 +30,8 @@ namespace Game.Runtime.UI
 
         public ComicPopups(RectTransform layer) => _layer = layer;
 
-        public void Spawn(Vector2 screenPosition, string word, Color color)
+        /// <param name="scale">Size relative to the full-size word (1 = "MISS!"; pop words use a smaller scale).</param>
+        public void Spawn(Vector2 screenPosition, string word, Color color, float scale = 1f)
         {
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_layer, screenPosition, null, out var local))
                 return;
@@ -37,6 +42,9 @@ namespace Game.Runtime.UI
             p.Tilt = Random.Range(-18f, 18f);
             p.Color = Color.Lerp(color, Color.white, 0.25f);
             p.Text.text = word;
+            p.Scale = scale;
+            p.Text.fontSize = Mathf.RoundToInt(BaseFontSize * scale);
+            p.Outline.effectDistance = new Vector2(BaseOutline, -BaseOutline) * Mathf.Max(0.5f, scale);
             Apply(p, 0f);
             _live.Add(p);
         }
@@ -66,7 +74,7 @@ namespace Game.Runtime.UI
                 : Mathf.Lerp(1.3f, 1f, Mathf.Clamp01((t - 0.18f) / 0.2f));
             float alpha = t < 0.65f ? 1f : 1f - (t - 0.65f) / 0.35f;
 
-            p.Rect.anchoredPosition = p.Start + new Vector2(0f, 140f * t);
+            p.Rect.anchoredPosition = p.Start + new Vector2(0f, BaseRise * p.Scale * t);
             p.Rect.localScale = Vector3.one * punch;
             p.Rect.localRotation = Quaternion.Euler(0f, 0f, p.Tilt * (1f - 0.5f * t));
 
@@ -86,7 +94,7 @@ namespace Game.Runtime.UI
             }
 
             var center = new Vector2(0.5f, 0.5f);
-            var text = UiFactory.CreateText(_layer, "Popup", string.Empty, 96, TextAnchor.MiddleCenter, center, center);
+            var text = UiFactory.CreateText(_layer, "Popup", string.Empty, BaseFontSize, TextAnchor.MiddleCenter, center, center);
             text.fontStyle = FontStyle.Bold;
             text.horizontalOverflow = HorizontalWrapMode.Overflow;
 

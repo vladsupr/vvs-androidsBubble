@@ -38,6 +38,46 @@ namespace Game.Runtime.UI
             });
         }
 
+        /// <summary>Thin soft-edged ring (shockwaves). <paramref name="thickness"/> is a fraction of the radius.</summary>
+        public static Sprite CreateRing(int size = 128, float thickness = 0.14f)
+        {
+            float radius = size * 0.5f - 1f;
+            float inner = radius * (1f - thickness);
+            return CreateSprite("Ring", size, (dx, dy) =>
+            {
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                return Mathf.Clamp01(radius - d + 0.5f) * Mathf.Clamp01(d - inner + 0.5f);
+            });
+        }
+
+        /// <summary>Fan of soft light rays from the centre, fading outwards.</summary>
+        public static Sprite CreateRays(int size = 256, int rays = 12)
+        {
+            float radius = size * 0.5f;
+            return CreateSprite("Rays", size, (dx, dy) =>
+            {
+                float d = Mathf.Sqrt(dx * dx + dy * dy) / radius;
+                if (d >= 1f) return 0f;
+                float ray = Mathf.Clamp01((Mathf.Cos(Mathf.Atan2(dy, dx) * rays) - 0.55f) * 3f);
+                return ray * (1f - d) * Mathf.Clamp01(d * 6f);
+            });
+        }
+
+        /// <summary>Four-point twinkle star with a soft core.</summary>
+        public static Sprite CreateSparkle(int size = 64)
+        {
+            float radius = size * 0.5f;
+            return CreateSprite("Sparkle", size, (dx, dy) =>
+            {
+                float ax = Mathf.Abs(dx) / radius, ay = Mathf.Abs(dy) / radius;
+                float arms = Mathf.Clamp01(1f - ax / 0.12f) * Mathf.Clamp01(1f - ay) +
+                             Mathf.Clamp01(1f - ay / 0.12f) * Mathf.Clamp01(1f - ax);
+                float d = Mathf.Sqrt(ax * ax + ay * ay);
+                float core = Mathf.Clamp01(1f - d / 0.35f);
+                return Mathf.Clamp01(arms + core * core);
+            });
+        }
+
         /// <summary>Two vertical bars.</summary>
         public static Sprite CreatePause(int size = 128)
         {

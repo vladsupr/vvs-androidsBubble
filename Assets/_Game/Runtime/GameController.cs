@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
 using Game.Runtime.Platform;
 using Game.Runtime.Rendering;
@@ -28,6 +29,9 @@ namespace Game.Runtime
         /// <summary>Blocks game-over buttons briefly so a frantic tap at the moment of death doesn't hit one.</summary>
         const float GameOverInputDelay = 0.6f;
 
+        /// <summary>Pop words stay small: streak accolades are the main praise text ("MISS!" keeps full size).</summary>
+        const float PopWordScale = 0.6f;
+
         /// <summary>Empty space kept free of targets, as fractions of the safe-area height.</summary>
         const float PlayAreaTopGap = 0.04f;       // between the HUD band (score, pause, best) and the targets
         const float PlayAreaBottomMargin = 0.06f; // above the bottom edge
@@ -51,6 +55,10 @@ namespace Game.Runtime
         Effects _effects;
         Backdrop _backdrop;
         ProceduralSfx _sfx;
+        AccoladeSystem _accolades;
+        AccoladePresenter _accoladePresenter;
+        AccoladeAudio _accoladeAudio;
+        int _previewRank;
         FrostedGlass _glass;
         UiRoot _ui;
 
@@ -86,6 +94,13 @@ namespace Game.Runtime
             _game.TargetPopped += OnTargetPopped;
             _game.TargetExpired += OnTargetExpired;
             _game.GameOver += OnGameOver;
+
+            // Praise phrases: rules listen to the game's event stream; the presenter draws behind the bubbles.
+            _accolades = AccoladeSystem.CreateDefault(_game.Config);
+            _accolades.AccoladeEarned += OnAccoladeEarned;
+            _accolades.Attach(_game);
+            _accoladePresenter = new AccoladePresenter(transform, _cameraRig.Camera, _cameraRig.Shake);
+            _accoladeAudio = new AccoladeAudio(gameObject, _accolades.Tiers.Count);
 
             _renderAssets = new RenderAssets();
             _backdrop = new Backdrop(transform, _renderAssets, _cameraRig.Camera);
@@ -144,7 +159,9 @@ namespace Game.Runtime
                 _game.TargetPopped -= OnTargetPopped;
                 _game.TargetExpired -= OnTargetExpired;
                 _game.GameOver -= OnGameOver;
+                _accolades?.Detach(_game);
             }
+            if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
             if (_settings != null) _settings.Changed -= ApplySettings;
             SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
             _renderAssets?.Dispose();
@@ -165,6 +182,7 @@ namespace Game.Runtime
                     PointerInput.CollectPresses(_presses);
                     for (int i = 0; i < _presses.Count && _phase == Phase.Playing; i++) Tap(_presses[i]);
                     _game.Tick(dt);
+                    if (PointerInput.DebugNextAccoladePressedThisFrame()) PreviewNextAccolade();
                     break;
 
                 case Phase.GameOver:
@@ -179,6 +197,7 @@ namespace Game.Runtime
             _cameraRig.Update(dt);
             _ui.Popups.Update(Time.unscaledDeltaTime);
             _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused
+            _accoladePresenter.Update(dt); // scaled: freezes while paused
             _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
         }
 
@@ -199,6 +218,7 @@ namespace Game.Runtime
             _phase = Phase.MainMenu;
             _game.Restart(); // clears any leftover targets
             _ui.SpawnFlashes.Clear(); // e.g. frozen mid-fade when quitting from the pause screen
+            _accoladePresenter.Clear();
             _ui.HideAll();
             _ui.MainMenu.Show(_highScores.Best);
         }
@@ -222,6 +242,7 @@ namespace Game.Runtime
             SetFrozen(false);
             _phase = Phase.Playing;
             _game.Restart();
+            _accoladePresenter.Clear();
             _views.LookAt(new Vector3(_areaOrigin.x + _areaSize.x * 0.5f, _areaOrigin.y + _areaSize.y * 0.5f, 0f));
             _ui.HideAll();
             _ui.Hud.Show();
@@ -341,6 +362,20 @@ namespace Game.Runtime
             _game.TryTap(world.x - _areaOrigin.x, world.y - _areaOrigin.y);
         }
 
+        void OnAccoladeEarned(AccoladeTier tier)
+        {
+            _accoladePresenter.Show(tier);
+            _accoladeAudio.Play(tier.Rank);
+        }
+
+        /// <summary>Development helper (A key): shows the next tier, cycling through the whole ladder.</summary>
+        void PreviewNextAccolade()
+        {
+            var tiers = _accolades.Tiers;
+            OnAccoladeEarned(tiers[_previewRank % tiers.Count]);
+            _previewRank++;
+        }
+
         /// <summary>Subtle cue for every new target: a barely audible tick and a faint glow where it appears.</summary>
         void OnTargetSpawned(Target target)
         {
@@ -360,7 +395,7 @@ namespace Game.Runtime
 
             _effects.Shatter(world, target.CurrentRadius, color);
             _cameraRig.Shake(0.15f, 0.18f);
-            _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), _popWords[Random.Range(0, _popWords.Length)], color);
+            _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), _popWords[Random.Range(0, _popWords.Length)], color, PopWordScale);
             _sfx.Pop();
             _haptics.Light();
         }

@@ -47,12 +47,22 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
 - **UI is built in code** (`UiFactory`, `UiScreen` subclasses, `UiRoot`). No prefabs, no image files: icons
   come from `ProceduralSprites`. Reference resolution is 1080x1920 portrait, and layouts use anchor
   fractions inside the safe area.
+- **Audio:** sounds are generated in code (`ProceduralSfx`) unless a real clip is clearly better. Third-party
+  audio must be CC0 (or a licence at least as permissive). Check the licence file itself, not just a listing, and
+  record every file in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Clips live under
+  `Assets/_Game/Resources/Audio/` and are loaded by name.
 - **Input:** Input System package only (`activeInputHandler: 1`). Never use `UnityEngine.Input`.
   The Android back button arrives as Escape.
 - **Rendering:** perspective camera over the gameplay plane z = 0. Use `CameraRig.TryScreenToPlane` for
   hit testing, and set per-object colours with `MaterialPropertyBlock` rather than new materials.
 - **Mobile performance:** no per-frame allocations in `Update`, so pool objects (see `Effects`, `TargetViews`).
   No shadows, no post-processing stack.
+- **Gameplay events:** every gameplay happening must be published on `TapPopGame.Event` (`GameEvent` /
+  `GameEventKind`), even if a specific C# event also exists. When you add a new kind of happening, add a
+  `GameEventKind` value and publish it. General listeners such as accolade rules then see it without extra wiring.
+- **Accolades (praise phrases):** new triggers are `IAccoladeRule` implementations registered in
+  `AccoladeSystem.CreateDefault`. The ladder (phrases and streak thresholds) is data in `GameConfig`. Specs:
+  `openspec/specs/streak-accolades` and `accolade-presentation`.
 - **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single

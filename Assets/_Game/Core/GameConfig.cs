@@ -34,6 +34,33 @@ namespace Game.Core
             new SpawnPaceCheckpoint(600f, 3f),   // 10 minutes and later
         };
 
+        /// <summary>Praise phrases in rising order of excitement; the index is the tier's rank.</summary>
+        public AccoladeTier[] Accolades =
+        {
+            new AccoladeTier(0, "Good!"),
+            new AccoladeTier(1, "Great!"),
+            new AccoladeTier(2, "Excellent!"),
+            new AccoladeTier(3, "Awesome!"),
+            new AccoladeTier(4, "Super Combo!"),
+            new AccoladeTier(5, "Fantastic!"),
+            new AccoladeTier(6, "Incredible!"),
+            new AccoladeTier(7, "Unstoppable!"),
+            new AccoladeTier(8, "Legendary!"),
+            new AccoladeTier(9, "GODLIKE!"),
+            new AccoladeTier(10, "Mind-Blowing!"),
+            new AccoladeTier(11, "Mega Smash!"),
+            new AccoladeTier(12, "Ultra Streak!"),
+            new AccoladeTier(13, "Out of This World!"),
+            new AccoladeTier(14, "Beyond Epic!"),
+            new AccoladeTier(15, "LEGENDARY!!!"),
+        };
+
+        /// <summary>
+        /// Pops in a row needed for each accolade (same order as <see cref="Accolades"/>). Tuned to the spawn pace and
+        /// typical 5–7 minute sessions: early tiers within the first minute, the top one only after ~5 flawless minutes.
+        /// </summary>
+        public int[] AccoladeStreakThresholds = { 5, 10, 15, 20, 30, 40, 50, 65, 80, 100, 130, 165, 200, 250, 320, 400 };
+
         /// <summary>Seconds a target lives before it expires and costs a life.</summary>
         public float TargetLifetime = 2.0f;
 

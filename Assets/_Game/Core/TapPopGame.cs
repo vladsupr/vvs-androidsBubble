@@ -29,6 +29,12 @@ namespace Game.Core
         public event Action<Target> TargetExpired;
         public event Action GameOver;
 
+        /// <summary>
+        /// Every gameplay happening in one stream, raised right after the matching specific event above.
+        /// New kinds of happening must be published here too, so general listeners (accolade rules) see them.
+        /// </summary>
+        public event Action<GameEvent> Event;
+
         public GameConfig Config { get; }
         public IReadOnlyList<Target> Targets => _targets;
         public float Width { get; private set; }
@@ -95,6 +101,7 @@ namespace Game.Core
             IsGameOver = false;
             ElapsedTime = 0f;
             _spawnTimer = 0f; // first target appears on the first tick
+            Publish(GameEventKind.RunStarted);
         }
 
         public void Tick(float deltaTime)
@@ -112,6 +119,7 @@ namespace Game.Core
                 _targets.RemoveAt(i);
                 Lives--;
                 TargetExpired?.Invoke(target);
+                Publish(GameEventKind.TargetExpired, target);
                 if (Lives <= 0)
                 {
                     EndGame();
@@ -141,6 +149,7 @@ namespace Game.Core
                 _targets.RemoveAt(i);
                 Score += Config.PointsPerPop;
                 TargetPopped?.Invoke(target);
+                Publish(GameEventKind.TargetPopped, target);
                 return true;
             }
 
@@ -160,6 +169,7 @@ namespace Game.Core
 
             _targets.Add(target);
             TargetSpawned?.Invoke(target);
+            Publish(GameEventKind.TargetSpawned, target);
         }
 
         float RandomRange(float min, float max) =>
@@ -170,6 +180,9 @@ namespace Game.Core
             IsGameOver = true;
             _targets.Clear();
             GameOver?.Invoke();
+            Publish(GameEventKind.GameOver);
         }
+
+        void Publish(GameEventKind kind, Target target = null) => Event?.Invoke(new GameEvent(kind, ElapsedTime, target));
     }
 }
