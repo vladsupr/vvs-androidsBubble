@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using Game.Core;
+using Game.Runtime.Audio;
+using Game.Runtime.Platform;
+using Game.Runtime.Rendering;
+using Game.Runtime.UI;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Serialization;
+using Random = UnityEngine.Random;
+
+namespace Game.Runtime
+{
+    /// <summary>
+    /// Thin Unity adapter: owns the screen flow (menu, high scores, playing, game over), feeds time and
+    /// input into <see cref="TapPopGame"/> and renders its state in 3D. Identical on Android and iOS;
+    /// anything platform-specific lives behind interfaces in Platform/.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class GameController : MonoBehaviour
+    {
+        enum Phase { MainMenu, HighScores, Settings, Playing, Paused, GameOver }
+
+        /// <summary>Minimum time between preview sounds while dragging the volume slider.</summary>
+        const float VolumePreviewInterval = 0.12f;
+
+        /// <summary>Blocks game-over buttons briefly so a frantic tap at the moment of death doesn't hit one.</summary>
+        const float GameOverInputDelay = 0.6f;
+
+        [SerializeField] int targetFrameRate = 60;
+        [SerializeField, FormerlySerializedAs("cameraOrthographicSize"), Tooltip("Half the visible height of the play plane, in world units")]
+        float halfVisibleHeight = 8f;
+        [SerializeField] Color backgroundColor = new Color(0.08f, 0.09f, 0.14f);
+        [SerializeField, Tooltip("0 = new random seed every run")] int randomSeed;
+
+        readonly List<Vector2> _presses = new List<Vector2>();
+        readonly List<TargetVisual> _visuals = new List<TargetVisual>();
+        readonly string[] _popWords = { "POP!", "BONK!", "SPLAT!", "BOOP!", "YOINK!", "KAPOW!", "BLAM!", "PLOP!", "SQUISH!" };
+
+        TapPopGame _game;
+        HighScoreService _highScores;
+        SettingsService _settings;
+        IHaptics _haptics;
+        CameraRig _cameraRig;
+        RenderAssets _renderAssets;
+        TargetViews _views;
+        Effects _effects;
+        Backdrop _backdrop;
+        ProceduralSfx _sfx;
+        FrostedGlass _glass;
+        UiRoot _ui;
+
+        Phase _phase;
+        bool _glassCapturePending;
+        float _gameOverTime;
+        int _lastRank;
+        float _lastVolumePreviewTime;
+        Vector2 _areaOrigin;
+        Vector2 _areaSize;
+        Rect _appliedSafeArea;
+        Vector2Int _appliedScreenSize;
+
+        void Awake()
+        {
+            // Mobile defaults to 30 fps; ask for 60.
+            Application.targetFrameRate = targetFrameRate;
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+
+            _cameraRig = new CameraRig(GetOrCreateCamera(), halfVisibleHeight, backgroundColor);
+            SetupLighting();
+
+            var store = new PlayerPrefsStore();
+            _settings = new SettingsService(store);
+            _settings.Changed += ApplySettings;
+            _haptics = new SettingsAwareHaptics(HapticsFactory.Create(), () => _settings.VibrationEnabled);
+            _sfx = new ProceduralSfx(gameObject);
+            _highScores = new HighScoreService(store);
+
+            int seed = randomSeed != 0 ? randomSeed : Environment.TickCount;
+            _game = new TapPopGame(new GameConfig(), new SystemRandom(seed), 1f, 1f);
+            _game.TargetPopped += OnTargetPopped;
+            _game.TargetExpired += OnTargetExpired;
+            _game.GameOver += OnGameOver;
+
+            _renderAssets = new RenderAssets();
+            _backdrop = new Backdrop(transform, _renderAssets);
+            _views = new TargetViews(transform, _renderAssets);
+            _effects = new Effects(transform, _renderAssets);
+            _glass = new FrostedGlass();
+
+            _ui = new UiRoot(transform);
+            _ui.Hud.PauseClicked += PauseRun;
+            _ui.Pause.ResumeClicked += ResumeRun;
+            _ui.Pause.MainMenuClicked += ShowMainMenu;
+            _ui.MainMenu.StartClicked += StartRun;
+            _ui.MainMenu.HighScoresClicked += ShowHighScores;
+            _ui.MainMenu.SettingsClicked += ShowSettings;
+            _ui.HighScores.BackClicked += ShowMainMenu;
+            _ui.GameOver.PlayAgainClicked += StartRun;
+            _ui.GameOver.MainMenuClicked += ShowMainMenu;
+            _ui.Settings.VolumeChanged += OnVolumeChanged;
+            _ui.Settings.SoundToggled += OnSoundToggled;
+            _ui.Settings.VibrationToggled += OnVibrationToggled;
+            _ui.Settings.BackClicked += ShowMainMenu;
+
+            ApplySettings();
+            RefreshLayoutIfNeeded();
+            ShowMainMenu();
+        }
+
+        // Switching to another app, the home screen, a phone call or the notification shade.
+        void OnApplicationPause(bool paused)
+        {
+            if (paused)
+            {
+                // Mobile OSes may kill a backgrounded app without further callbacks: persist now.
+                _settings?.Save();
+                AutoPause();
+            }
+            else
+            {
+                RecaptureGlassIfPaused();
+            }
+        }
+
+        void OnApplicationFocus(bool hasFocus)
+        {
+            if (!hasFocus) AutoPause();
+            else RecaptureGlassIfPaused();
+        }
+
+        void OnApplicationQuit() => _settings?.Save();
+
+        void OnDestroy()
+        {
+            if (_game != null)
+            {
+                _game.TargetPopped -= OnTargetPopped;
+                _game.TargetExpired -= OnTargetExpired;
+                _game.GameOver -= OnGameOver;
+            }
+            if (_settings != null) _settings.Changed -= ApplySettings;
+            SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
+            _renderAssets?.Dispose();
+            _sfx?.Dispose();
+            _glass?.Dispose();
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            RefreshLayoutIfNeeded();
+
+            if (PointerInput.BackPressedThisFrame()) HandleBack();
+
+            switch (_phase)
+            {
+                case Phase.Playing:
+                    PointerInput.CollectPresses(_presses);
+                    for (int i = 0; i < _presses.Count && _phase == Phase.Playing; i++) Tap(_presses[i]);
+                    _game.Tick(dt);
+                    break;
+
+                case Phase.GameOver:
+                    if (!_ui.GameOver.Interactable && Time.unscaledTime - _gameOverTime >= GameOverInputDelay)
+                        _ui.GameOver.Interactable = true;
+                    break;
+            }
+
+            _views.Sync(_game.Targets, _areaOrigin, Time.time);
+            _effects.Update(dt);
+            _backdrop.Update(Time.time);
+            _cameraRig.Update(dt);
+            _ui.Popups.Update(Time.unscaledDeltaTime);
+            _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
+        }
+
+        // After every Update (so the scene is final for this frame) and outside rendering.
+        void LateUpdate()
+        {
+            if (!_glassCapturePending || _phase != Phase.Paused) return;
+            _glassCapturePending = false;
+            _ui.Pause.SetBlurredScene(_glass.Capture(_cameraRig.Camera));
+        }
+
+        // ---- Screen flow -------------------------------------------------------------------------
+
+        void ShowMainMenu()
+        {
+            _settings.Save(); // no-op unless something changed (e.g. coming back from Settings)
+            SetFrozen(false);
+            _phase = Phase.MainMenu;
+            _game.Restart(); // clears any leftover targets
+            _ui.HideAll();
+            _ui.MainMenu.Show(_highScores.Best);
+        }
+
+        void ShowHighScores()
+        {
+            _phase = Phase.HighScores;
+            _ui.HideAll();
+            _ui.HighScores.Show(_highScores.Scores, _lastRank);
+        }
+
+        void ShowSettings()
+        {
+            _phase = Phase.Settings;
+            _ui.HideAll();
+            _ui.Settings.Show(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
+        }
+
+        void StartRun()
+        {
+            SetFrozen(false);
+            _phase = Phase.Playing;
+            _game.Restart();
+            _views.LookAt(new Vector3(_areaOrigin.x + _areaSize.x * 0.5f, _areaOrigin.y + _areaSize.y * 0.5f, 0f));
+            _ui.HideAll();
+            _ui.Hud.Show();
+        }
+
+        void PauseRun()
+        {
+            if (_phase != Phase.Playing) return;
+
+            _phase = Phase.Paused;
+            SetFrozen(true);
+            _cameraRig.ResetShake(); // keep the snapshot steady
+            _ui.Pause.Show(null);
+            _glassCapturePending = true; // taken in LateUpdate, once this frame's scene is final
+        }
+
+        void ResumeRun()
+        {
+            if (_phase != Phase.Paused) return;
+
+            _phase = Phase.Playing;
+            _glassCapturePending = false;
+            SetFrozen(false);
+            _ui.Pause.Hide();
+        }
+
+        /// <summary>The player left the app mid-run: pause so they don't come back to a lost game.</summary>
+        void AutoPause()
+        {
+            if (_phase == Phase.Playing) PauseRun();
+        }
+
+        /// <summary>Render textures can lose their contents while the app is in the background.</summary>
+        void RecaptureGlassIfPaused()
+        {
+            if (_phase == Phase.Paused) _glassCapturePending = true;
+        }
+
+        /// <summary>Stops animations, effects and sounds while paused; the game logic isn't ticked either.</summary>
+        static void SetFrozen(bool frozen)
+        {
+            Time.timeScale = frozen ? 0f : 1f;
+            AudioListener.pause = frozen;
+        }
+
+        /// <summary>Android back button / Escape key.</summary>
+        void HandleBack()
+        {
+            switch (_phase)
+            {
+                case Phase.MainMenu:
+                    QuitApp();
+                    break;
+                case Phase.Playing:
+                    PauseRun();
+                    break;
+                case Phase.Paused:
+                    ResumeRun();
+                    break;
+                case Phase.HighScores:
+                case Phase.Settings:
+                case Phase.GameOver:
+                    ShowMainMenu();
+                    break;
+            }
+        }
+
+        static void QuitApp()
+        {
+            // Android expects back-on-root to exit. iOS apps must never quit themselves (App Store guideline).
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Application.Quit();
+#endif
+        }
+
+        // ---- Settings ----------------------------------------------------------------------------
+
+        void ApplySettings()
+        {
+            // Master volume for every AudioSource in the game, current and future.
+            AudioListener.volume = _settings.EffectiveVolume;
+
+            if (_phase == Phase.Settings)
+                _ui.Settings.Refresh(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
+        }
+
+        void OnVolumeChanged(float volume)
+        {
+            _settings.SetVolume(volume);
+
+            // Audible feedback while dragging, throttled so it doesn't machine-gun.
+            if (Time.unscaledTime - _lastVolumePreviewTime >= VolumePreviewInterval)
+            {
+                _lastVolumePreviewTime = Time.unscaledTime;
+                _sfx.Pop();
+            }
+        }
+
+        void OnSoundToggled()
+        {
+            _settings.SetSoundMuted(!_settings.SoundMuted);
+            if (!_settings.SoundMuted) _sfx.Pop();
+        }
+
+        void OnVibrationToggled()
+        {
+            _settings.SetVibrationEnabled(!_settings.VibrationEnabled);
+            _haptics.Light(); // only felt when it was just turned on
+        }
+
+        // ---- Gameplay ----------------------------------------------------------------------------
+
+        void Tap(Vector2 screenPosition)
+        {
+            if (!_cameraRig.TryScreenToPlane(screenPosition, out var world)) return;
+            _views.LookAt(world); // every creature stares at your finger
+            _game.TryTap(world.x - _areaOrigin.x, world.y - _areaOrigin.y);
+        }
+
+        void OnTargetPopped(Target target)
+        {
+            Vector3 world = ToWorld(target);
+            Color color = TargetViews.ColorFor(target.Id);
+
+            _effects.Shatter(world, target.CurrentRadius, color);
+            _cameraRig.Shake(0.15f, 0.18f);
+            _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), _popWords[Random.Range(0, _popWords.Length)], color);
+            _sfx.Pop();
+            _haptics.Light();
+        }
+
+        void OnTargetExpired(Target target)
+        {
+            Vector3 world = ToWorld(target);
+
+            _effects.Deflate(world, target.CurrentRadius, TargetViews.ColorFor(target.Id));
+            _cameraRig.Shake(0.08f, 0.12f);
+            _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), "MISS!", new Color(1f, 0.35f, 0.35f));
+            _sfx.Sad();
+            _haptics.Heavy();
+        }
+
+        void OnGameOver()
+        {
+            _phase = Phase.GameOver;
+            _gameOverTime = Time.unscaledTime;
+            _lastRank = _highScores.Submit(_game.Score);
+
+            // Everything left on screen explodes at once.
+            _views.CollectActive(_visuals);
+            foreach (var v in _visuals) _effects.Shatter(v.Position, v.Radius, v.Color);
+            _cameraRig.Shake(0.35f, 0.45f);
+            _sfx.GameOver();
+
+            _ui.GameOver.Show(_game.Score, _lastRank);
+            _ui.GameOver.Interactable = false; // unlocked after GameOverInputDelay
+        }
+
+        Vector3 ToWorld(Target target) => new Vector3(_areaOrigin.x + target.X, _areaOrigin.y + target.Y, 0f);
+
+        // ---- Camera, lighting & layout -----------------------------------------------------------
+
+        static Camera GetOrCreateCamera()
+        {
+            var cam = Camera.main;
+            if (cam != null) return cam;
+
+            var go = new GameObject("Main Camera") { tag = "MainCamera" };
+            go.AddComponent<AudioListener>();
+            return go.AddComponent<Camera>();
+        }
+
+        static void SetupLighting()
+        {
+            var light = FindAnyObjectByType<Light>();
+            if (light == null || light.type != LightType.Directional)
+            {
+                light = new GameObject("Directional Light").AddComponent<Light>();
+                light.type = LightType.Directional;
+            }
+
+            light.transform.rotation = Quaternion.Euler(40f, -35f, 0f);
+            light.intensity = 1.1f;
+            light.color = new Color(1f, 0.96f, 0.9f);
+            light.shadows = LightShadows.None; // keep it cheap on mobile
+
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.42f, 0.44f, 0.52f);
+        }
+
+        /// <summary>Keeps gameplay inside the safe area (notches, rounded corners, punch-hole cameras).</summary>
+        void RefreshLayoutIfNeeded()
+        {
+            var screenSize = new Vector2Int(Screen.width, Screen.height);
+            Rect safe = Screen.safeArea;
+            if (screenSize == _appliedScreenSize && safe == _appliedSafeArea) return;
+
+            _cameraRig.ResetShake();
+            if (!_cameraRig.TryScreenToPlane(new Vector2(safe.xMin, safe.yMin), out var min) ||
+                !_cameraRig.TryScreenToPlane(new Vector2(safe.xMax, safe.yMax), out var max))
+                return;
+
+            _appliedScreenSize = screenSize;
+            _appliedSafeArea = safe;
+
+            float width = max.x - min.x;
+            float height = (max.y - min.y) * (1f - HudScreen.ReservedHeight); // top band is for the HUD
+
+            _areaOrigin = new Vector2(min.x, min.y);
+            _areaSize = new Vector2(Mathf.Max(0.01f, width), Mathf.Max(0.01f, height));
+            _game.SetPlayArea(_areaSize.x, _areaSize.y);
+            _ui.ApplySafeArea(safe, screenSize);
+        }
+    }
+}

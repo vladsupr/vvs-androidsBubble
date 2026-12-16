@@ -1,0 +1,26 @@
+* text=auto
+
+# Unity YAML: merge with UnityYAMLMerge (see README) and keep LF
+*.unity    text eol=lf merge=unityyamlmerge
+*.prefab   text eol=lf merge=unityyamlmerge
+*.asset    text eol=lf merge=unityyamlmerge
+*.meta     text eol=lf
+*.mat      text eol=lf merge=unityyamlmerge
+*.anim     text eol=lf merge=unityyamlmerge
+*.controller text eol=lf merge=unityyamlmerge
+
+*.cs       text diff=csharp
+*.mm       text
+*.ps1      text eol=crlf
+*.sh       text eol=lf
+
+# Binary assets (switch to Git LFS when the art folder grows: git lfs track "*.png" ...)
+*.png  binary
+*.jpg  binary
+*.psd  binary
+*.fbx  binary
+*.wav  binary
+*.mp3  binary
+*.ogg  binary
+*.ttf  binary
+*.otf  binary
