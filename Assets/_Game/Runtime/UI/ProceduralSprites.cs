@@ -128,6 +128,43 @@ namespace Game.Runtime.UI
             return texture;
         }
 
+        /// <summary>
+        /// Heart built from two circles on a 45°-rotated square. <paramref name="side"/> 0 gives the whole heart;
+        /// -1 / +1 give its left / right half, split along a zig-zag crack (for the breaking-heart animation).
+        /// </summary>
+        public static Sprite CreateHeart(int size = 128, int side = 0)
+        {
+            float scale = size * 0.5f - 1f; // pixels per unit; the heart spans about -0.95..0.95
+            const float r = 0.5565f;        // lobe radius = half the square's side
+            const float cy = -0.082f;       // square centre, chosen so the heart is vertically centred
+            float h = r * 1.41421356f;      // half-diagonal of the square
+            var leftLobe = new Vector2(-h * 0.5f, cy + h * 0.5f);
+            var rightLobe = new Vector2(h * 0.5f, cy + h * 0.5f);
+            const float halfGap = 0.025f;
+
+            return CreateSprite(side == 0 ? "Heart" : side < 0 ? "Heart Left" : "Heart Right", size, (dx, dy) =>
+            {
+                var p = new Vector2(dx, dy) / scale;
+                float qx = (p.x + (p.y - cy)) * 0.70710678f; // rotate by -45° about the square centre
+                float qy = ((p.y - cy) - p.x) * 0.70710678f;
+                float square = Mathf.Max(Mathf.Abs(qx), Mathf.Abs(qy)) - r;
+                float lobes = Mathf.Min(Vector2.Distance(p, leftLobe), Vector2.Distance(p, rightLobe)) - r;
+                float alpha = Mathf.Clamp01(0.5f - Mathf.Min(square, lobes) * scale);
+                if (side == 0) return alpha;
+
+                float crack = CrackX(p.y);
+                float across = side < 0 ? crack - halfGap - p.x : p.x - crack - halfGap;
+                return alpha * Mathf.Clamp01(across * scale + 0.5f);
+            });
+        }
+
+        /// <summary>Zig-zag line down the middle of the heart, as an x offset for a given y.</summary>
+        static float CrackX(float y)
+        {
+            float t = Mathf.Repeat(y / 0.36f, 1f);
+            return 0.09f * (t < 0.5f ? 4f * t - 1f : 3f - 4f * t);
+        }
+
         /// <summary>Signed distance from <paramref name="p"/> to the edge a→b; positive on the inside of a clockwise triangle.</summary>
         static float EdgeDistance(Vector2 a, Vector2 b, Vector2 p)
         {

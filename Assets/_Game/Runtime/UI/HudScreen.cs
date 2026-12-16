@@ -15,17 +15,17 @@ namespace Game.Runtime.UI
         public const float PauseIconMargin = 44f;
 
         readonly Text _score;
-        readonly Text _lives;
+        readonly LivesHearts _lives;
         readonly Text _best;
-        int _shownScore = -1, _shownLives = -1, _shownBest = -1;
+        int _shownScore = -1, _shownBest = -1;
 
         public HudScreen(Transform parent) : base(parent, "HUD")
         {
             const float bottom = 1f - ReservedHeight;
             _score = UiFactory.CreateText(Root, "Score", string.Empty, 64, TextAnchor.MiddleLeft,
                 new Vector2(0.17f, bottom), new Vector2(0.4f, 1f));
-            _lives = UiFactory.CreateText(Root, "Lives", string.Empty, 48, TextAnchor.MiddleCenter,
-                new Vector2(0.4f, bottom), new Vector2(0.6f, 1f));
+            _lives = new LivesHearts(UiFactory.CreateRect(Root, "Lives",
+                new Vector2(0.4f, bottom), new Vector2(0.6f, 1f)));
             _best = UiFactory.CreateText(Root, "Best", string.Empty, 44, TextAnchor.MiddleRight,
                 new Vector2(0.6f, bottom), new Vector2(0.95f, 1f));
 
@@ -41,8 +41,11 @@ namespace Game.Runtime.UI
         {
             // Only rebuild strings when values change (avoids per-frame GC on mobile).
             if (score != _shownScore) { _shownScore = score; _score.text = score.ToString(); }
-            if (lives != _shownLives) { _shownLives = lives; _lives.text = new string('●', Mathf.Max(0, lives)); }
+            _lives.Set(lives); // no-op unless the count changed
             if (best != _shownBest) { _shownBest = best; _best.text = "BEST " + best; }
         }
+
+        /// <summary>Animates the hearts (sway, breaking). Pass scaled delta time so they freeze while paused.</summary>
+        public void Animate(float dt) => _lives.Update(dt);
     }
 }

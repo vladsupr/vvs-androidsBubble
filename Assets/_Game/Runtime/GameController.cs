@@ -199,6 +199,7 @@ namespace Game.Runtime
             _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused
             _accoladePresenter.Update(dt); // scaled: freezes while paused
             _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
+            _ui.Hud.Animate(dt); // scaled: freezes while paused
         }
 
         // After every Update (so the scene is final for this frame) and outside rendering.
