@@ -1,0 +1,41 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Unity 6 mobile game shipping on both Android and iOS from one shared C# codebase.
+  Every change must work on both platforms; platform-specific code is only allowed behind an
+  interface in Assets/_Game/Runtime/Platform/.
+  Game rules belong in Game.Core (no UnityEngine) and must have EditMode tests.
+  Portrait only; UI must stay inside the device safe area.
+  Code compiles only inside the Unity Editor (no .NET SDK); verification steps must account for that.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

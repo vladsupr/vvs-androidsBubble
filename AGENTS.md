@@ -1,0 +1,72 @@
+# AGENTS.md
+
+Guidance for AI coding agents (Claude Code, Codex, Cursor, …) working in this repository.
+Human-facing docs live in [README.md](README.md).
+
+## Project
+
+**Tap Pop**: a small casual mobile game in **Unity 6000.7.0f1** (Built-in Render Pipeline) for **Android and iOS**.
+The overriding goal is *maximum shared code*: both platforms run the same C#. Platform-specific code is
+the exception and must stay tiny and isolated.
+
+## Layout and dependency rules
+
+```
+Assets/_Game/
+  Core/      Game.Core.asmdef      Pure C#, noEngineReferences = true. Game rules, high scores, settings.
+  Runtime/   Game.Runtime.asmdef   Unity adapter: GameController, rendering, UI, audio, input.
+    Platform/                      The ONLY place for #if UNITY_ANDROID / UNITY_IOS code.
+    Rendering/ UI/ Audio/          3D views and effects, code-built uGUI screens, procedural SFX.
+  Editor/    Game.Editor.asmdef    Scene bootstrap, PlayerSettings, build entry points.
+  Tests/EditMode/                  NUnit tests for Game.Core.
+Assets/Plugins/iOS/                Native Objective-C++ called through [DllImport("__Internal")].
+```
+
+- `Game.Core` must never reference `UnityEngine`. Put game logic there so it stays testable and portable;
+  reach Unity features through interfaces such as `IKeyValueStore` and `IRandom`.
+- `Game.Runtime` may depend on Core, never the reverse.
+- New platform features: an interface in `Runtime/Platform/` plus one implementation per platform plus a
+  null implementation (see `IHaptics`, `HapticsFactory`).
+
+## Building and testing
+
+- No .NET SDK is installed: code compiles **only inside Unity**. After editing, Unity must be focused to
+  recompile; look for `error CS` / `warning` lines in `Logs/Editor.log`.
+- `./build.ps1 test` runs the EditMode tests headless. Other targets: `android-apk`, `android-aab`, `ios`
+  (the iOS target exports an Xcode project to finish on a Mac). Add `-Development` for debug builds.
+  Batch mode fails while the project is open in the Editor; close it first, or use the Test Runner window.
+- Add or extend tests in `Assets/_Game/Tests/EditMode/` whenever Core logic changes.
+
+## Conventions
+
+- **Unity `.meta` files:** every file and folder under `Assets/` needs one. Unity creates it on import. If you
+  add a file without Unity running, add a `.meta` with a fresh 32-hex-digit GUID, in the same format as the
+  existing ones. Never change an existing GUID, and delete or move a file together with its `.meta`.
+- **No mutable static state.** The Unity 6.7 analyzer flags static fields and events (UAL0010/UAL0013).
+  `const`, `static readonly` immutable values and static methods are fine.
+- **UI is built in code** (`UiFactory`, `UiScreen` subclasses, `UiRoot`). No prefabs, no image files: icons
+  come from `ProceduralSprites`. Reference resolution is 1080x1920 portrait, and layouts use anchor
+  fractions inside the safe area.
+- **Input:** Input System package only (`activeInputHandler: 1`). Never use `UnityEngine.Input`.
+  The Android back button arrives as Escape.
+- **Rendering:** perspective camera over the gameplay plane z = 0. Use `CameraRig.TryScreenToPlane` for
+  hit testing, and set per-object colours with `MaterialPropertyBlock` rather than new materials.
+- **Mobile performance:** no per-frame allocations in `Update`, so pool objects (see `Effects`, `TargetViews`).
+  No shadows, no post-processing stack.
+- **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
+- **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
+- App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single
+  source of truth. Don't edit them by hand in `ProjectSettings.asset`.
+
+## Spec-driven changes (OpenSpec)
+
+Specs live in `openspec/specs/` and proposed changes in `openspec/changes/`. For any non-trivial feature or
+behaviour change, use the OpenSpec workflow: propose (`/openspec-propose`), apply
+(`/openspec-apply-change`), then archive (`/openspec-archive-change`). Skills are in `.claude/skills/` and
+`.agents/skills/`. Small fixes don't need a change proposal.
+
+## Git
+
+- Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, build output, or signing files (keystores,
+  provisioning profiles); `.gitignore` covers them.
+- Commit `.meta` files together with their assets.
