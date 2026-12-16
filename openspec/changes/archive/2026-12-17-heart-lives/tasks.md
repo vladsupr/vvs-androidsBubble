@@ -8,4 +8,4 @@
 
 ## 2. Check in Play mode
 
-- [ ] 2.1 Hearts sway slowly and out of step; a miss breaks the right-most remaining heart; the last heart breaks at game over; Play Again restores all hearts; pausing freezes them. (Not confirmed at archive time: the user asked to commit before a Play-mode check was reported.)
+- [x] 2.1 Hearts sway slowly and out of step; a miss breaks the right-most remaining heart; the last heart breaks at game over; Play Again restores all hearts; pausing freezes them. (Checked by the user in Play mode on 2026-12-17: "everything's good".)
