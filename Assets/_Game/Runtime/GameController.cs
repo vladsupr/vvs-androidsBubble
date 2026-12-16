@@ -107,7 +107,7 @@ namespace Game.Runtime
             _accoladeAudio = new AccoladeAudio(gameObject, _accolades.Tiers.Count);
 
             _renderAssets = new RenderAssets();
-            _backdrop = new Backdrop(transform, _renderAssets, _cameraRig.Camera);
+            _backdrop = new Backdrop(transform, _cameraRig.Camera);
             _views = new TargetViews(transform, _renderAssets);
             _effects = new Effects(transform, _renderAssets);
             _glass = new FrostedGlass();

@@ -1,22 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Game.Runtime.Rendering
 {
     /// <summary>
-    /// Sky behind the play plane: a vertical gradient plus fluffy 3D clouds drifting sideways.
-    /// Each cloud is a cluster of matte, lit spheres, so it matches the game's toy-like 3D look.
+    /// Sky behind the play plane: a soft vertical gradient plus hazy clouds drifting sideways.
+    /// Everything here is kept low in contrast and out of focus so it never competes with the bubbles: the gradient is
+    /// gentle, and each cloud is a cluster of unlit, feathered puffs tinted towards the sky colour (a cheap stand-in
+    /// for depth-of-field blur, with no post-processing).
     /// The gradient is a camera-space canvas at the far plane: the UI shader always ships in builds,
     /// and opaque 3D objects in front hide it through the depth test.
     /// </summary>
     public sealed class Backdrop
     {
-        public static readonly Color SkyTop = new Color(0.30f, 0.55f, 0.92f);
-        public static readonly Color SkyBottom = new Color(0.72f, 0.86f, 0.98f);
+        public static readonly Color SkyTop = new Color(0.52f, 0.71f, 0.93f);
+        public static readonly Color SkyBottom = new Color(0.74f, 0.86f, 0.96f);
 
         const float MinDepth = 6f;   // distance of the nearest clouds behind the play plane
         const float MaxDepth = 22f;
-        const float AtmosphereFade = 0.45f; // how much the farthest clouds blend into the sky colour
+        const float CloudHaze = 0.4f;          // how far even the nearest clouds blend into the sky colour
+        const float AtmosphereFade = 0.35f;    // extra blend for the farthest clouds
+        const float PuffAlpha = 0.55f;         // overlapping puffs build up a denser middle with soft edges
+        const float PuffSpriteScale = 1.6f;    // the feathered sprite is mostly edge: draw it larger than the puff
+        const int CloudSortingOrder = -75;     // after the sky (-100), before the accolades (-50) and bubbles
+
+        /// <summary>Sky tint at full darkness (Lucifer on screen): a dusky, ominous purple.</summary>
+        static readonly Color DarkTint = new Color(0.5f, 0.38f, 0.5f);
 
         sealed class Cloud
         {
@@ -28,16 +38,15 @@ namespace Game.Runtime.Rendering
             public float Phase;
         }
 
-        /// <summary>Sky tint at full darkness (Lucifer on screen): a dusky, ominous purple.</summary>
-        static readonly Color DarkTint = new Color(0.5f, 0.38f, 0.5f);
-
         readonly Camera _camera;
         readonly Cloud[] _clouds;
         readonly RawImage _sky;
+        readonly List<SpriteRenderer> _puffs = new List<SpriteRenderer>();
+        readonly List<Color> _puffColors = new List<Color>();
         float _darkness;
         float _targetDarkness;
 
-        public Backdrop(Transform parent, RenderAssets assets, Camera camera, int count = 9)
+        public Backdrop(Transform parent, Camera camera, int count = 9)
         {
             _camera = camera;
 
@@ -45,6 +54,7 @@ namespace Game.Runtime.Rendering
             root.SetParent(parent, false);
             _sky = CreateSkyGradient(root, camera);
 
+            Sprite puff = CreateSoftPuff();
             _clouds = new Cloud[count];
             for (int i = 0; i < count; i++)
             {
@@ -54,7 +64,7 @@ namespace Game.Runtime.Rendering
                 float halfHeight = VisibleHalfHeight(z);
                 float y = Mathf.Lerp(-halfHeight, halfHeight, (i * 0.618f + Random.value * 0.2f) % 1f);
 
-                var cloud = CreateCloud(root, assets, Random.Range(2.2f, 3.6f), depth01, out float halfWidth);
+                var cloud = CreateCloud(root, puff, Random.Range(2.2f, 3.6f), depth01, out float halfWidth);
                 cloud.localPosition = new Vector3(0f, y, z);
 
                 _clouds[i] = new Cloud
@@ -78,7 +88,9 @@ namespace Game.Runtime.Rendering
             if (!Mathf.Approximately(_darkness, _targetDarkness))
             {
                 _darkness = Mathf.MoveTowards(_darkness, _targetDarkness, deltaTime * 1.5f);
-                _sky.color = Color.Lerp(Color.white, DarkTint, _darkness);
+                Color tint = Color.Lerp(Color.white, DarkTint, _darkness);
+                _sky.color = tint;
+                for (int i = 0; i < _puffs.Count; i++) _puffs[i].color = _puffColors[i] * tint;
             }
 
             foreach (var c in _clouds)
@@ -102,19 +114,21 @@ namespace Game.Runtime.Rendering
 
         float VisibleHalfWidth(float z) => VisibleHalfHeight(z) * _camera.aspect;
 
-        static Transform CreateCloud(Transform parent, RenderAssets assets, float size, float depth01, out float halfWidth)
+        Transform CreateCloud(Transform parent, Sprite puff, float size, float depth01, out float halfWidth)
         {
             var cloud = new GameObject("Cloud").transform;
             cloud.SetParent(parent, false);
 
-            // Distant clouds take on the sky colour (aerial perspective), which also reads as depth.
-            Color color = Color.Lerp(Color.white, Color.Lerp(SkyBottom, SkyTop, 0.5f), depth01 * AtmosphereFade);
+            // Hazy white, closer to the sky colour the farther away it is (aerial perspective).
+            Color sky = Color.Lerp(SkyBottom, SkyTop, 0.5f);
+            Color color = Color.Lerp(Color.white, sky, CloudHaze + depth01 * AtmosphereFade);
+            color.a = PuffAlpha;
 
             // A flat-bottomed row of puffs, bigger in the middle, with a couple of puffs on top.
             int puffs = Random.Range(4, 7);
             float spacing = size * 0.42f;
             float start = -(puffs - 1) * spacing * 0.5f;
-            halfWidth = -start + size * 0.5f;
+            halfWidth = -start + size * PuffSpriteScale * 0.5f;
 
             for (int i = 0; i < puffs; i++)
             {
@@ -122,26 +136,60 @@ namespace Game.Runtime.Rendering
                 float bulge = Mathf.Sin(centre01 * Mathf.PI); // 0 at the ends, 1 in the middle
                 float puffSize = size * Mathf.Lerp(0.55f, 1f, bulge) * Random.Range(0.9f, 1.1f);
 
-                AddPuff(cloud, assets, color,
-                    new Vector3(start + i * spacing, puffSize * 0.35f, 0f), puffSize);
+                AddPuff(cloud, puff, color, new Vector3(start + i * spacing, puffSize * 0.35f, 0f), puffSize);
             }
 
             int topPuffs = Random.Range(1, 3);
             for (int i = 0; i < topPuffs; i++)
             {
                 float puffSize = size * Random.Range(0.75f, 0.95f);
-                float x = Random.Range(-0.35f, 0.35f) * (halfWidth - size * 0.5f);
-                AddPuff(cloud, assets, color, new Vector3(x, size * 0.65f, -0.1f), puffSize);
+                float x = Random.Range(-0.35f, 0.35f) * (halfWidth - size);
+                AddPuff(cloud, puff, color, new Vector3(x, size * 0.65f, 0f), puffSize);
             }
 
             return cloud;
         }
 
-        static void AddPuff(Transform cloud, RenderAssets assets, Color color, Vector3 position, float size)
+        void AddPuff(Transform cloud, Sprite sprite, Color color, Vector3 position, float size)
         {
-            var puff = assets.CreatePiece(cloud, "Puff", assets.Sphere, color, smoothness: 0f);
+            var puff = new GameObject("Puff").AddComponent<SpriteRenderer>();
+            puff.transform.SetParent(cloud, false);
             puff.transform.localPosition = position;
-            puff.transform.localScale = new Vector3(size, size * 0.85f, size * 0.8f); // slightly squashed
+            puff.transform.localScale = new Vector3(size, size * 0.85f, 1f) * PuffSpriteScale; // slightly squashed
+            puff.sprite = sprite;
+            puff.color = color;
+            puff.sortingOrder = CloudSortingOrder;
+            _puffs.Add(puff);
+            _puffColors.Add(color);
+        }
+
+        /// <summary>White disc with a wide feathered edge: solid only in the middle, so clouds look out of focus.</summary>
+        static Sprite CreateSoftPuff()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "Soft Puff",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear,
+            };
+
+            var pixels = new Color32[size * size];
+            float centre = (size - 1) * 0.5f;
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x - centre) / centre, dy = (y - centre) / centre;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float t = Mathf.Clamp01((d - 0.3f) / 0.7f);        // solid core to 30%, then a long fade
+                float alpha = 1f - t * t * (3f - 2f * t);            // smoothstep
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+            }
+
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            // One sprite unit = the whole texture.
+            return Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
         static RawImage CreateSkyGradient(Transform parent, Camera camera)
