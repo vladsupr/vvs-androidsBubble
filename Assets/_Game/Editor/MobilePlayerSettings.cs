@@ -32,7 +32,7 @@ namespace Game.Editor
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = false;
             PlayerSettings.allowedAutorotateToLandscapeRight = false;
-            PlayerSettings.Android.resizableWindow = false;
+            PlayerSettings.Android.resizeableActivity = false;
             PlayerSettings.iOS.requiresFullScreen = true;
 
             // Shared: same id, same scripting backend (IL2CPP is required on iOS and for Google Play 64-bit).
