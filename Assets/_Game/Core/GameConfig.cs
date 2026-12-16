@@ -1,18 +1,18 @@
 namespace Game.Core
 {
-    /// <summary>The spawn pace (targets per second) reached at a given amount of play time.</summary>
+    /// <summary>The spawn pace (targets per second) reached at a given level.</summary>
     public readonly struct SpawnPaceCheckpoint
     {
-        public SpawnPaceCheckpoint(float timeSeconds, float perSecond)
+        public SpawnPaceCheckpoint(int level, float perSecond)
         {
-            TimeSeconds = timeSeconds;
+            Level = level;
             PerSecond = perSecond;
         }
 
-        /// <summary>Seconds of active play since the run started.</summary>
-        public float TimeSeconds { get; }
+        /// <summary>Level of the run (1 = start).</summary>
+        public int Level { get; }
 
-        /// <summary>Targets spawned per second at that time (must be &gt; 0).</summary>
+        /// <summary>Targets spawned per second at that level (must be &gt; 0).</summary>
         public float PerSecond { get; }
     }
 
@@ -24,14 +24,22 @@ namespace Game.Core
         public int MaxTargets = 8;
 
         /// <summary>
-        /// Spawn pace over play time, ordered by strictly increasing time. The pace changes linearly between
+        /// Pops needed to go from level n to n + 1 are <c>LevelStepBase + LevelStepGrowth * n</c> (9, 11, 13, ...).
+        /// Tuned with <see cref="SpawnPace"/> so a player popping ~85% of bubbles spends ~21-23 s per level:
+        /// level 15 at about 5 minutes, level 28 at about 10. There is no maximum level.
+        /// </summary>
+        public int LevelStepBase = 7;
+        public int LevelStepGrowth = 2;
+
+        /// <summary>
+        /// Spawn pace by level, ordered by strictly increasing level. The pace changes linearly between
         /// checkpoints, starts at the first one and holds the last one forever (the cap).
         /// </summary>
         public SpawnPaceCheckpoint[] SpawnPace =
         {
-            new SpawnPaceCheckpoint(0f, 0.5f),   // gentle start: one target every 2 s
-            new SpawnPaceCheckpoint(300f, 2f),   // 5 minutes
-            new SpawnPaceCheckpoint(600f, 3f),   // 10 minutes and later
+            new SpawnPaceCheckpoint(1, 0.5f),   // gentle start: one target every 2 s
+            new SpawnPaceCheckpoint(15, 2f),    // about 5 minutes for a typical player
+            new SpawnPaceCheckpoint(28, 3f),    // about 10 minutes; never faster after this
         };
 
         /// <summary>Praise phrases in rising order of excitement; the index is the tier's rank.</summary>
@@ -56,7 +64,7 @@ namespace Game.Core
         };
 
         /// <summary>
-        /// Pops in a row needed for each accolade (same order as <see cref="Accolades"/>). Tuned to the spawn pace and
+        /// Pops in a row needed for each accolade (same order as <see cref="Accolades"/>). Tuned to the spawn pace (by level) and
         /// typical 5–7 minute sessions: early tiers within the first minute, the top one only after ~5 flawless minutes.
         /// </summary>
         public int[] AccoladeStreakThresholds = { 5, 10, 15, 20, 30, 40, 50, 65, 80, 100, 130, 165, 200, 250, 320, 400 };

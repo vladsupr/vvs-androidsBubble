@@ -34,7 +34,7 @@ namespace Game.Runtime
 
         /// <summary>Empty space kept free of targets, as fractions of the safe-area height.</summary>
         const float PlayAreaTopGap = 0.04f;       // between the HUD band (score, pause, best) and the targets
-        const float PlayAreaBottomMargin = 0.06f; // above the bottom edge
+        const float PlayAreaBottomGap = 0.04f;    // between the level band at the bottom and the targets
 
         [SerializeField] int targetFrameRate = 60;
         [SerializeField, FormerlySerializedAs("cameraOrthographicSize"), Tooltip("Half the visible height of the play plane, in world units")]
@@ -198,7 +198,7 @@ namespace Game.Runtime
             _ui.Popups.Update(Time.unscaledDeltaTime);
             _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused
             _accoladePresenter.Update(dt); // scaled: freezes while paused
-            _ui.Hud.SetStats(_game.Score, _game.Lives, _highScores.Best);
+            _ui.Hud.SetStats(_game.Score, _game.Level, _game.Lives, _highScores.Best);
             _ui.Hud.Animate(dt); // scaled: freezes while paused
         }
 
@@ -476,9 +476,9 @@ namespace Game.Runtime
             _appliedSafeArea = safe;
 
             // Targets look bigger than their hit radius (pop-in overshoot, wobble, perspective), so keep a gap
-            // below the HUD band and above the bottom edge (gesture bar / navigation buttons).
+            // below the HUD band and above the level band at the bottom (which also clears the gesture bar).
             float safeHeight = max.y - min.y;
-            float bottom = min.y + safeHeight * PlayAreaBottomMargin;
+            float bottom = min.y + safeHeight * (HudScreen.LevelBandHeight + PlayAreaBottomGap);
             float top = max.y - safeHeight * (HudScreen.ReservedHeight + PlayAreaTopGap);
 
             float width = max.x - min.x;

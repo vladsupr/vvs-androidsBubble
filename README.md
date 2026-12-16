@@ -2,7 +2,8 @@
 
 A minimal Unity project in which almost all code is shared between Android and iOS. The sample game
 is "Tap Pop": circles appear and shrink, and you tap them before they vanish. A circle you miss costs
-a life. The project ships with no art assets. Everything is generated in code.
+a life. Popped circles raise your level, and each level makes circles appear a little faster. The
+project ships with no art assets. Everything is generated in code.
 
 ## Requirements
 

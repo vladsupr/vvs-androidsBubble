@@ -20,6 +20,8 @@ namespace Game.Core
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _random = random ?? throw new ArgumentNullException(nameof(random));
             ValidateSpawnPace(config.SpawnPace);
+            if (config.LevelStepGrowth < 0 || config.LevelStepBase + config.LevelStepGrowth < 1)
+                throw new ArgumentOutOfRangeException(nameof(GameConfig.LevelStepBase), "Every level must need at least one pop");
             SetPlayArea(width, height);
             Restart();
         }
@@ -28,6 +30,9 @@ namespace Game.Core
         public event Action<Target> TargetPopped;
         public event Action<Target> TargetExpired;
         public event Action GameOver;
+
+        /// <summary>Raised with the new level each time popped bubbles raise it.</summary>
+        public event Action<int> LevelUp;
 
         /// <summary>
         /// Every gameplay happening in one stream, raised right after the matching specific event above.
@@ -44,23 +49,37 @@ namespace Game.Core
         public bool IsGameOver { get; private set; }
         public float ElapsedTime { get; private set; }
 
+        /// <summary>Current level, starting at 1 and raised only by popped bubbles. No maximum.</summary>
+        public int Level { get; private set; }
+
+        /// <summary>Bubbles popped in this run (counts towards the next level).</summary>
+        public int PopsThisRun { get; private set; }
+
+        /// <summary>Total pops in a run needed to reach <paramref name="level"/> (0 for level 1).</summary>
+        public int PopsForLevel(int level)
+        {
+            int steps = Math.Max(0, level - 1);
+            // Sum of (base + growth * n) for n = 1 .. steps.
+            return Config.LevelStepBase * steps + Config.LevelStepGrowth * steps * (steps + 1) / 2;
+        }
+
         /// <summary>
-        /// Targets per second right now: linear between the surrounding <see cref="GameConfig.SpawnPace"/>
-        /// checkpoints, the first pace before the first checkpoint, the last pace after the last one.
+        /// Targets per second at the current <see cref="Level"/>: linear between the surrounding
+        /// <see cref="GameConfig.SpawnPace"/> checkpoints, the first pace before the first one, the last pace after the last one.
         /// </summary>
         public float CurrentSpawnRate
         {
             get
             {
                 var pace = Config.SpawnPace;
-                if (ElapsedTime <= pace[0].TimeSeconds) return pace[0].PerSecond;
+                if (Level <= pace[0].Level) return pace[0].PerSecond;
 
                 for (int i = 1; i < pace.Length; i++)
                 {
-                    if (ElapsedTime > pace[i].TimeSeconds) continue;
+                    if (Level > pace[i].Level) continue;
                     var from = pace[i - 1];
                     var to = pace[i];
-                    float t = (ElapsedTime - from.TimeSeconds) / (to.TimeSeconds - from.TimeSeconds);
+                    float t = (Level - from.Level) / (float)(to.Level - from.Level);
                     return from.PerSecond + (to.PerSecond - from.PerSecond) * t;
                 }
 
@@ -80,8 +99,8 @@ namespace Game.Core
             {
                 if (!(pace[i].PerSecond > 0f)) // also rejects NaN
                     throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), $"Checkpoint {i}: PerSecond must be > 0");
-                if (i > 0 && !(pace[i].TimeSeconds > pace[i - 1].TimeSeconds))
-                    throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), $"Checkpoint {i}: times must strictly increase");
+                if (i > 0 && pace[i].Level <= pace[i - 1].Level)
+                    throw new ArgumentOutOfRangeException(nameof(GameConfig.SpawnPace), $"Checkpoint {i}: levels must strictly increase");
             }
         }
 
@@ -100,6 +119,8 @@ namespace Game.Core
             Lives = Config.StartLives;
             IsGameOver = false;
             ElapsedTime = 0f;
+            Level = 1;
+            PopsThisRun = 0;
             _spawnTimer = 0f; // first target appears on the first tick
             Publish(GameEventKind.RunStarted);
         }
@@ -150,6 +171,13 @@ namespace Game.Core
                 Score += Config.PointsPerPop;
                 TargetPopped?.Invoke(target);
                 Publish(GameEventKind.TargetPopped, target);
+                PopsThisRun++;
+                while (PopsThisRun >= PopsForLevel(Level + 1))
+                {
+                    Level++;
+                    LevelUp?.Invoke(Level);
+                    Publish(GameEventKind.LevelUp);
+                }
                 return true;
             }
 

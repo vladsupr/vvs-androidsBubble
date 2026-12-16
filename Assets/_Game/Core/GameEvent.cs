@@ -8,6 +8,9 @@ namespace Game.Core
         TargetPopped,
         TargetExpired,
         GameOver,
+
+        /// <summary>Popped bubbles raised the level; read the new value from <see cref="TapPopGame.Level"/>.</summary>
+        LevelUp,
     }
 
     /// <summary>

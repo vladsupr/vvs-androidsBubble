@@ -112,27 +112,51 @@ namespace Game.Tests
         // Targets never expire, so long ticks only advance play time.
         static GameConfig LongLivedTargets() => new GameConfig { TargetLifetime = 100000f };
 
-        [TestCase(0f, 0.5f)]      // start: one target every 2 s
-        [TestCase(150f, 1.25f)]   // halfway to 5 minutes: linear in rate
-        [TestCase(300f, 2f)]      // 5 minutes
-        [TestCase(450f, 2.5f)]    // halfway to 10 minutes
-        [TestCase(600f, 3f)]      // 10 minutes
-        [TestCase(1200f, 3f)]     // capped: never faster after 10 minutes
-        public void SpawnPace_FollowsDefaultCheckpoints(float playSeconds, float expectedPerSecond)
+        /// <summary>Pops <paramref name="count"/> bubbles, waiting for each to spawn (all spawn at the centre).</summary>
+        static void PopBubbles(TapPopGame game, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                while (game.Targets.Count == 0) game.Tick(0.5f);
+                Assert.That(game.TryTap(5f, 5f), Is.True);
+            }
+        }
+
+        static TapPopGame GameAtLevel(int level)
         {
             var game = CreateGame(LongLivedTargets());
-            if (playSeconds > 0f) game.Tick(playSeconds);
+            PopBubbles(game, game.PopsForLevel(level));
+            Assume.That(game.Level, Is.EqualTo(level));
+            return game;
+        }
 
-            Assert.That(game.ElapsedTime, Is.EqualTo(playSeconds).Within(1e-3));
+        [TestCase(1, 0.5f)]    // start: one target every 2 s
+        [TestCase(8, 1.25f)]   // halfway to level 15: linear in rate
+        [TestCase(15, 2f)]     // about 5 minutes for a typical player
+        [TestCase(28, 3f)]     // about 10 minutes
+        [TestCase(40, 3f)]     // capped: never faster after level 28
+        public void SpawnPace_FollowsDefaultLevelCheckpoints(int level, float expectedPerSecond)
+        {
+            var game = GameAtLevel(level);
+
             Assert.That(game.CurrentSpawnRate, Is.EqualTo(expectedPerSecond).Within(1e-4));
             Assert.That(game.CurrentSpawnInterval, Is.EqualTo(1f / expectedPerSecond).Within(1e-4));
         }
 
         [Test]
-        public void SpawnPace_RestartGoesBackToTheSlowestPace()
+        public void SpawnPace_PlayTimeAloneDoesNotSpeedUp()
         {
             var game = CreateGame(LongLivedTargets());
-            game.Tick(420f);
+            game.Tick(300f);
+
+            Assert.That(game.Level, Is.EqualTo(1));
+            Assert.That(game.CurrentSpawnRate, Is.EqualTo(0.5f).Within(1e-4));
+        }
+
+        [Test]
+        public void SpawnPace_RestartGoesBackToTheSlowestPace()
+        {
+            var game = GameAtLevel(20);
             Assume.That(game.CurrentSpawnRate, Is.GreaterThan(2f));
 
             game.Restart();
@@ -162,20 +186,133 @@ namespace Game.Tests
 
             Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(With()));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(new GameConfig { SpawnPace = null }));
-            Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(With(new SpawnPaceCheckpoint(0f, 0f))));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => CreateGame(With(new SpawnPaceCheckpoint(1, 0f))));
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>
-                CreateGame(With(new SpawnPaceCheckpoint(0f, 1f), new SpawnPaceCheckpoint(0f, 2f))));
+                CreateGame(With(new SpawnPaceCheckpoint(1, 1f), new SpawnPaceCheckpoint(1, 2f))));
             Assert.Throws<System.ArgumentOutOfRangeException>(() =>
-                CreateGame(With(new SpawnPaceCheckpoint(10f, 1f), new SpawnPaceCheckpoint(5f, 2f))));
+                CreateGame(With(new SpawnPaceCheckpoint(10, 1f), new SpawnPaceCheckpoint(5, 2f))));
         }
 
         [Test]
         public void SpawnPace_SingleCheckpointIsAConstantPace()
         {
-            var game = CreateGame(new GameConfig { SpawnPace = new[] { new SpawnPaceCheckpoint(0f, 4f) }, TargetLifetime = 100000f });
-            game.Tick(1000f);
+            var game = CreateGame(new GameConfig { SpawnPace = new[] { new SpawnPaceCheckpoint(1, 4f) }, TargetLifetime = 100000f });
+            PopBubbles(game, 100);
 
             Assert.That(game.CurrentSpawnRate, Is.EqualTo(4f).Within(1e-4));
+        }
+
+        [TestCase(1, 0)]
+        [TestCase(2, 9)]
+        [TestCase(3, 20)]
+        [TestCase(15, 308)]
+        [TestCase(28, 945)]
+        public void Levels_PopsNeededFollowTheGrowingSteps(int level, int totalPops)
+        {
+            Assert.That(CreateGame().PopsForLevel(level), Is.EqualTo(totalPops));
+        }
+
+        [Test]
+        public void Levels_StartAtOneAndTheNinthPopReachesTwo()
+        {
+            var game = CreateGame(LongLivedTargets());
+            Assert.That(game.Level, Is.EqualTo(1));
+
+            PopBubbles(game, 8);
+            Assert.That(game.Level, Is.EqualTo(1));
+
+            PopBubbles(game, 1);
+            Assert.That(game.Level, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Levels_TwentiethPopReachesThree()
+        {
+            var game = CreateGame(LongLivedTargets());
+            PopBubbles(game, 19);
+            Assert.That(game.Level, Is.EqualTo(2));
+
+            PopBubbles(game, 1);
+            Assert.That(game.Level, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Levels_MissesAndEmptyTapsDoNotCount()
+        {
+            var game = CreateGame(new GameConfig { StartLives = 1000, TargetLifetime = 1f });
+            for (int i = 0; i < 60; i++) game.Tick(0.5f); // every target expires
+            Assume.That(game.Lives, Is.LessThan(1000));
+            for (int i = 0; i < 20; i++) game.TryTap(0f, 0f);
+
+            Assert.That(game.Level, Is.EqualTo(1));
+            Assert.That(game.PopsThisRun, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Levels_HaveNoCeiling()
+        {
+            var game = GameAtLevel(40);
+            PopBubbles(game, game.PopsForLevel(41) - game.PopsThisRun);
+
+            Assert.That(game.Level, Is.EqualTo(41));
+        }
+
+        [Test]
+        public void Levels_RestartGoesBackToLevelOne()
+        {
+            var game = GameAtLevel(12);
+
+            game.Restart();
+
+            Assert.That(game.Level, Is.EqualTo(1));
+            Assert.That(game.PopsThisRun, Is.EqualTo(0));
+            PopBubbles(game, 8);
+            Assert.That(game.Level, Is.EqualTo(1), "a new run needs 9 pops again");
+            PopBubbles(game, 1);
+            Assert.That(game.Level, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Levels_LevelUpIsRaisedAndPublishedAfterThePop()
+        {
+            var game = CreateGame(LongLivedTargets());
+            var levels = new List<int>();
+            var kinds = new List<GameEventKind>();
+            game.LevelUp += levels.Add;
+            game.Event += e => kinds.Add(e.Kind);
+
+            PopBubbles(game, 9);
+
+            Assert.That(levels, Is.EqualTo(new[] { 2 }));
+            Assert.That(kinds.FindAll(k => k == GameEventKind.LevelUp).Count, Is.EqualTo(1));
+            Assert.That(kinds[kinds.Count - 1], Is.EqualTo(GameEventKind.LevelUp));
+            Assert.That(kinds[kinds.Count - 2], Is.EqualTo(GameEventKind.TargetPopped));
+        }
+
+        [Test]
+        public void Levels_InvalidStepsAreRejected()
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                CreateGame(new GameConfig { LevelStepBase = 0, LevelStepGrowth = 0 }));
+            Assert.Throws<System.ArgumentOutOfRangeException>(() =>
+                CreateGame(new GameConfig { LevelStepBase = 10, LevelStepGrowth = -1 }));
+        }
+
+        [Test]
+        public void Levels_TypicalFiveMinuteRunReachesAboutLevelFifteen()
+        {
+            // A typical player: pops 6 of every 7 bubbles as soon as they appear and lets the 7th expire.
+            var game = CreateGame(new GameConfig { StartLives = 1000000 });
+            const float dt = 0.05f;
+            for (int i = 0; i < (int)(300f / dt); i++)
+            {
+                game.Tick(dt);
+                var targets = game.Targets;
+                if (targets.Count > 0 && targets[targets.Count - 1].Id % 7 != 0) game.TryTap(5f, 5f);
+            }
+
+            Assert.That(game.IsGameOver, Is.False);
+            Assert.That(game.Level, Is.InRange(13, 17));
         }
 
         [Test]
