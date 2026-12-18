@@ -28,6 +28,10 @@ namespace Game.Core
         bool _removalsPending;
         bool _hasLastTap;
         float _lastTapX, _lastTapY;
+        EvilBubbleDefinition _boss;
+        Target _bossTarget;
+        float _bossWarningLeft;
+        float _bossCooldownLeft;
 
         public TapPopGame(GameConfig config, IRandom random, float width, float height)
         {
@@ -81,6 +85,20 @@ namespace Game.Core
 
         /// <summary>Evil types announced and about to appear.</summary>
         public IReadOnlyList<EvilBubbleDefinition> AnnouncedEvil => _announced;
+
+        /// <summary>Where the run is in a boss sequence; regular spawning is stopped unless this is <c>None</c>.</summary>
+        public BossPhase BossPhase { get; private set; }
+
+        /// <summary>The boss being waited for, warned about or fought, or null.</summary>
+        public EvilBubbleDefinition PendingBoss => _boss;
+
+        /// <summary>The boss on screen during the <c>Fight</c> phase, or null.</summary>
+        public Target BossTarget => _bossTarget;
+
+        /// <summary>Seconds of play left before another boss can be picked.</summary>
+        public float BossCooldownLeft => _bossCooldownLeft;
+
+        bool BossesAllowed => BossPhase == BossPhase.None && _bossCooldownLeft <= 0f;
 
         /// <summary>Total pops in a run needed to reach <paramref name="level"/> (0 for level 1).</summary>
         public int PopsForLevel(int level)
@@ -147,6 +165,7 @@ namespace Game.Core
             _announceTimers.Clear();
             _removalsPending = false;
             _hasLastTap = false;
+            ResetBoss();
             TargetTimeScale = 1f;
             _timeScaleLeft = 0f;
             Score = 0;
@@ -190,12 +209,14 @@ namespace Game.Core
             UpdateAnnouncements(deltaTime);
             FlushRemovals();
             if (IsGameOver) return;
+            UpdateBoss(deltaTime);
 
             _spawnTimer -= deltaTime;
             if (_spawnTimer <= 0f)
             {
                 _spawnTimer = CurrentSpawnInterval;
-                if (_targets.Count < Config.MaxTargets) Spawn();
+                // No regular spawns while a boss is waited for, announced or fought.
+                if (BossPhase == BossPhase.None && _targets.Count < Config.MaxTargets) Spawn();
             }
         }
 
@@ -245,12 +266,22 @@ namespace Game.Core
             return false;
         }
 
-        /// <summary>Spawns an evil type now (announced first if it has an announcement), ignoring unlocks, share and limits. For debugging and tests.</summary>
+        /// <summary>
+        /// Spawns an evil type now (announced first if it has an announcement), ignoring unlocks, share and limits. A boss
+        /// skips the wait for an empty screen: its warning starts at once (ignored while a boss sequence is running).
+        /// For debugging and tests.
+        /// </summary>
         public void ForceSpawnEvil(string typeId)
         {
             if (IsGameOver) return;
             var definition = _evilRegistry.Get(typeId);
-            if (definition.AnnounceSeconds > 0f) Announce(definition);
+            if (definition.IsBoss)
+            {
+                if (BossPhase != BossPhase.None) return;
+                _boss = definition;
+                StartBossWarning();
+            }
+            else if (definition.AnnounceSeconds > 0f) Announce(definition);
             else SpawnEvilInZone(definition);
         }
 
@@ -273,10 +304,11 @@ namespace Game.Core
 
         void Spawn()
         {
-            var evil = _evilSpawner.Choose(Level, _targets, _announced, _random);
+            var evil = _evilSpawner.Choose(Level, _targets, _announced, _random, BossesAllowed);
             if (evil != null)
             {
-                if (evil.AnnounceSeconds > 0f) Announce(evil);
+                if (evil.IsBoss) QueueBoss(evil);
+                else if (evil.AnnounceSeconds > 0f) Announce(evil);
                 else SpawnEvilInZone(evil);
                 return;
             }
@@ -306,6 +338,7 @@ namespace Game.Core
             _announced.Clear();
             _announceTimers.Clear();
             _removalsPending = false;
+            ResetBoss();
             GameOver?.Invoke();
             Publish(GameEventKind.GameOver);
         }
@@ -396,6 +429,7 @@ namespace Game.Core
             target.IsRemoved = true;
             _removalsPending = true;
             Publish(GameEventKind.EvilEscaped, target);
+            if (target == _bossTarget) EndBossFight(false);
             foreach (var behavior in target.Evil.OnEscape)
             {
                 behavior.OnEscape(this, target);
@@ -424,7 +458,7 @@ namespace Game.Core
             }
         }
 
-        void SpawnEvilInZone(EvilBubbleDefinition definition)
+        Target SpawnEvilInZone(EvilBubbleDefinition definition)
         {
             var settings = Config.Evil;
             float r = Config.TargetRadius * definition.Size;
@@ -443,7 +477,7 @@ namespace Game.Core
                     break;
             }
 
-            CreateEvil(definition, x, y);
+            return CreateEvil(definition, x, y);
         }
 
         Target CreateEvil(EvilBubbleDefinition definition, float x, float y)
@@ -468,6 +502,62 @@ namespace Game.Core
             TargetSpawned?.Invoke(target);
             Publish(GameEventKind.TargetSpawned, target, tag: definition.Id);
             return target;
+        }
+
+        // ---- Boss sequence --------------------------------------------------------------------------------------
+
+        void QueueBoss(EvilBubbleDefinition boss)
+        {
+            _boss = boss;
+            BossPhase = BossPhase.Clearing;
+            Publish(GameEventKind.BossQueued, tag: boss.Id);
+        }
+
+        void StartBossWarning()
+        {
+            BossPhase = BossPhase.Warning;
+            _bossWarningLeft = Config.Evil.BossWarningSeconds;
+            Publish(GameEventKind.BossIncoming, tag: _boss.Id);
+        }
+
+        void UpdateBoss(float deltaTime)
+        {
+            switch (BossPhase)
+            {
+                case BossPhase.None:
+                    if (_bossCooldownLeft > 0f) _bossCooldownLeft = Math.Max(0f, _bossCooldownLeft - deltaTime);
+                    break;
+                case BossPhase.Clearing:
+                    if (_targets.Count == 0 && _announced.Count == 0) StartBossWarning();
+                    break;
+                case BossPhase.Warning:
+                    _bossWarningLeft -= deltaTime;
+                    if (_bossWarningLeft > 0f) break;
+                    BossPhase = BossPhase.Fight;
+                    _bossTarget = SpawnEvilInZone(_boss);
+                    break;
+            }
+        }
+
+        void EndBossFight(bool popped)
+        {
+            var boss = _bossTarget;
+            string id = _boss.Id;
+            _bossTarget = null;
+            _boss = null;
+            BossPhase = BossPhase.None;
+            _bossCooldownLeft = Config.Evil.BossCooldownSeconds;
+            _spawnTimer = CurrentSpawnInterval;
+            Publish(GameEventKind.BossEnded, boss, popped ? 1 : 0, tag: id);
+        }
+
+        void ResetBoss()
+        {
+            _boss = null;
+            _bossTarget = null;
+            _bossWarningLeft = 0f;
+            _bossCooldownLeft = 0f;
+            BossPhase = BossPhase.None;
         }
 
         void CountPop()
@@ -512,6 +602,7 @@ namespace Game.Core
             TargetPopped?.Invoke(target);
             Publish(GameEventKind.TargetPopped, target, points);
             CountPop();
+            if (target == _bossTarget) EndBossFight(true);
 
             if (target.IsEvil && target.Evil.OnPop.Length > 0) _popQueue.Enqueue(target);
         }
@@ -552,6 +643,7 @@ namespace Game.Core
             target.IsRemoved = true;
             _removalsPending = true;
             Publish(GameEventKind.TargetDestroyed, target);
+            if (target == _bossTarget) EndBossFight(false);
         }
 
         Target IEvilContext.SpawnEvil(string typeId, float x, float y) =>

@@ -13,12 +13,17 @@ namespace Game.Core.Evil
         readonly List<EvilBubbleDefinition> _ordered = new List<EvilBubbleDefinition>();
         readonly Dictionary<string, Func<BehaviorSpec, EvilBehavior>> _behaviors = new Dictionary<string, Func<BehaviorSpec, EvilBehavior>>();
 
+        /// <summary>Escape behavior every boss must have: letting a boss get away always costs a life.</summary>
+        public const string LoseLifeBehavior = "loseLife";
+
         public IReadOnlyList<EvilBubbleDefinition> Definitions => _ordered;
 
         /// <summary>Built-in behaviors plus the configured types, validated.</summary>
         public static EvilBubbleRegistry CreateDefault(EvilSettings settings)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings));
+            if (!(settings.BossWarningSeconds >= 0f)) throw new ArgumentOutOfRangeException(nameof(settings.BossWarningSeconds));
+            if (!(settings.BossCooldownSeconds >= 0f)) throw new ArgumentOutOfRangeException(nameof(settings.BossCooldownSeconds));
             var registry = new EvilBubbleRegistry();
 
             // Movement
@@ -43,10 +48,11 @@ namespace Game.Core.Evil
             // Escape
             registry.RegisterBehavior("stealPoints", spec => new StealPointsOnEscape(spec));
             registry.RegisterBehavior("stealScorePercent", spec => new StealScorePercentOnEscape(spec));
-            registry.RegisterBehavior("loseLife", spec => new LoseLifeOnEscape(spec));
+            registry.RegisterBehavior(LoseLifeBehavior, spec => new LoseLifeOnEscape(spec));
             // Timed
             registry.RegisterBehavior("phase", spec => new PhaseTimed(spec));
             registry.RegisterBehavior("possess", spec => new PossessTimed(spec));
+            registry.RegisterBehavior("teleportEvery", spec => new TeleportTimed(spec));
             // Player miss
             registry.RegisterBehavior("speedUpOnMiss", spec => new SpeedUpOnMiss(spec));
 
@@ -105,6 +111,9 @@ namespace Game.Core.Evil
                 if (!(d.Lifetime > 0f)) throw new ArgumentOutOfRangeException(nameof(d.Lifetime), $"{where}: lifetime must be > 0");
                 if (d.SpawnWeight < 0f) throw new ArgumentOutOfRangeException(nameof(d.SpawnWeight), $"{where}: spawn weight must be >= 0");
                 if (d.Behaviors == null) throw new ArgumentException($"{where}: behaviors are required");
+
+                if (d.IsBoss && Array.FindIndex(d.Behaviors, b => b != null && b.Id == LoseLifeBehavior) < 0)
+                    throw new ArgumentException($"{where}: a boss must have the '{LoseLifeBehavior}' escape behavior");
 
                 foreach (string other in d.ExclusiveWith ?? Array.Empty<string>())
                     if (!_definitions.ContainsKey(other)) throw new ArgumentException($"{where}: exclusive with unknown type '{other}'");

@@ -42,6 +42,15 @@ namespace Game.Core
 
         /// <summary>A presentation hint from an evil bubble (<see cref="GameEvent.Cue"/>).</summary>
         EvilCue,
+
+        /// <summary>A boss was picked: regular spawning stops until the screen is empty; <see cref="GameEvent.Tag"/> = its id.</summary>
+        BossQueued,
+
+        /// <summary>The screen is empty: the boss warning starts and the boss follows; <see cref="GameEvent.Tag"/> = its id.</summary>
+        BossIncoming,
+
+        /// <summary>The boss fight is over; <see cref="GameEvent.Value"/> = 1 if the boss was popped, 0 if it got away.</summary>
+        BossEnded,
     }
 
     /// <summary>

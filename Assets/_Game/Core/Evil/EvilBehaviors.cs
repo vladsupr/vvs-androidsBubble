@@ -263,23 +263,24 @@ namespace Game.Core.Evil
     }
 
     /// <summary>
-    /// <c>teleport</c>: when hit, flashes for <c>flash</c> s, reappears at least <c>minDistanceFraction</c> of the play
+    /// One teleport jump, shared by <see cref="TeleportOnHit"/> and <see cref="TeleportTimed"/>: flashes for
+    /// <c>flash</c> s (hidden, not moving, taps absorbed), reappears at least <c>minDistanceFraction</c> of the play
     /// area's height away, and stays invincible for <c>invincible</c> s after that.
     /// </summary>
-    public sealed class TeleportOnHit : EvilBehavior, IOnHitBehavior, ITimedBehavior
+    sealed class TeleportJump
     {
         const int Attempts = 12;
         readonly float _minDistanceFraction, _flash, _invincible;
         float _flashLeft, _destX, _destY;
 
-        public TeleportOnHit(BehaviorSpec spec)
+        public TeleportJump(BehaviorSpec spec)
         {
             _minDistanceFraction = spec.Number("minDistanceFraction");
             _flash = spec.Number("flash");
             _invincible = spec.Number("invincible");
         }
 
-        public void OnHit(IEvilContext context, Target bubble)
+        public void Start(IEvilContext context, Target bubble)
         {
             float r = bubble.CurrentRadius;
             float minDistance = _minDistanceFraction * context.Height;
@@ -303,6 +304,7 @@ namespace Game.Core.Evil
             context.Cue(EvilCue.TeleportOut, bubble);
         }
 
+        /// <summary>Finishes a jump in progress once its flash is over.</summary>
         public void Update(IEvilContext context, Target bubble, float deltaTime)
         {
             if (!bubble.Evil.Teleporting) return;
@@ -314,6 +316,60 @@ namespace Game.Core.Evil
             bubble.Evil.Teleporting = false;
             context.Cue(EvilCue.TeleportIn, bubble);
         }
+    }
+
+    /// <summary>
+    /// <c>teleport</c>: when hit, jumps far away (see <see cref="TeleportJump"/>: <c>minDistanceFraction</c>,
+    /// <c>flash</c>, <c>invincible</c>).
+    /// </summary>
+    public sealed class TeleportOnHit : EvilBehavior, IOnHitBehavior, ITimedBehavior
+    {
+        readonly TeleportJump _jump;
+
+        public TeleportOnHit(BehaviorSpec spec) => _jump = new TeleportJump(spec);
+
+        public void OnHit(IEvilContext context, Target bubble) => _jump.Start(context, bubble);
+
+        public void Update(IEvilContext context, Target bubble, float deltaTime) => _jump.Update(context, bubble, deltaTime);
+    }
+
+    /// <summary>
+    /// <c>teleportEvery</c>: every <c>intervalMin</c>–<c>intervalMax</c> s (random each time) jumps to a different part of
+    /// the play area (see <see cref="TeleportJump"/>: <c>minDistanceFraction</c>, <c>flash</c>, <c>invincible</c>).
+    /// The timer waits while a jump is in progress.
+    /// </summary>
+    public sealed class TeleportTimed : EvilBehavior, ITimedBehavior
+    {
+        readonly TeleportJump _jump;
+        readonly float _intervalMin, _intervalMax;
+        float _timer;
+
+        public TeleportTimed(BehaviorSpec spec)
+        {
+            _jump = new TeleportJump(spec);
+            _intervalMin = spec.Number("intervalMin");
+            _intervalMax = spec.Number("intervalMax");
+            if (_intervalMin <= 0f || _intervalMax < _intervalMin)
+                throw new ArgumentException("teleportEvery: need 0 < intervalMin <= intervalMax");
+        }
+
+        public override void Init(IEvilContext context, Target bubble) => _timer = NextInterval(context);
+
+        public void Update(IEvilContext context, Target bubble, float deltaTime)
+        {
+            if (bubble.Evil.Teleporting)
+            {
+                _jump.Update(context, bubble, deltaTime);
+                return;
+            }
+
+            _timer -= deltaTime;
+            if (_timer > 0f) return;
+            _timer = NextInterval(context);
+            _jump.Start(context, bubble);
+        }
+
+        float NextInterval(IEvilContext context) => EvilMath.Range(context.Random, _intervalMin, _intervalMax);
     }
 
     /// <summary>
