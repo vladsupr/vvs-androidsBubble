@@ -1,3 +1,4 @@
+using Game.Core.Drops;
 using Game.Core.Evil;
 
 namespace Game.Core
@@ -51,6 +52,21 @@ namespace Game.Core
 
         /// <summary>The boss fight is over; <see cref="GameEvent.Value"/> = 1 if the boss was popped, 0 if it got away.</summary>
         BossEnded,
+
+        /// <summary>A drop will fall soon: its column at the top is marked; <see cref="GameEvent.Drop"/> = the drop, <see cref="GameEvent.Tag"/> = its kind.</summary>
+        DropIncoming,
+
+        /// <summary>A drop starts to fall from the top; <see cref="GameEvent.Drop"/> = the drop.</summary>
+        DropSpawned,
+
+        /// <summary>The player tapped a falling drop; its effect follows. Neither a pop nor a miss.</summary>
+        DropCollected,
+
+        /// <summary>A drop reached the bottom uncollected; no penalty.</summary>
+        DropMissed,
+
+        /// <summary>A life was gained (any source); <see cref="GameEvent.Value"/> = lives now.</summary>
+        LifeGained,
     }
 
     /// <summary>
@@ -61,7 +77,7 @@ namespace Game.Core
     public readonly struct GameEvent
     {
         public GameEvent(GameEventKind kind, float time, Target target = null, int value = 0,
-            EvilCue cue = EvilCue.None, string tag = null)
+            EvilCue cue = EvilCue.None, string tag = null, Drop drop = null)
         {
             Kind = kind;
             Time = time;
@@ -69,6 +85,7 @@ namespace Game.Core
             Value = value;
             Cue = cue;
             Tag = tag;
+            Drop = drop;
         }
 
         public GameEventKind Kind { get; }
@@ -86,6 +103,9 @@ namespace Game.Core
 
         /// <summary>Kind-specific id (such as an evil type id), or null.</summary>
         public string Tag { get; }
+
+        /// <summary>The drop involved (drop events), or null.</summary>
+        public Drop Drop { get; }
 
         public override string ToString() => Target == null ? $"{Kind} @{Time:0.00}" : $"{Kind} #{Target.Id} @{Time:0.00}";
     }

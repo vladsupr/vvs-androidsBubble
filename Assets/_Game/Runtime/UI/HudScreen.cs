@@ -17,21 +17,40 @@ namespace Game.Runtime.UI
         public const float PauseIconSize = 104f;
         public const float PauseIconMargin = 44f;
 
+        /// <summary>A caught heart drop flies from the catch point into the row of hearts.</summary>
+        const float FlyTime = 0.5f;
+        const float FlySize = 60f;
+        const float FlyArc = 160f; // reference pixels the flight bulges sideways
+        static readonly Color FlyColor = new Color(1f, 0.82f, 0.25f);
+
         readonly Text _score;
         readonly LivesHearts _lives;
         readonly LevelDisplay _level;
         readonly Text _best;
+        readonly Image _flyer;
+        RectTransform _flyTarget;
+        Vector2 _flyStart;
+        float _flyAge = FlyTime;
         int _shownScore = -1, _shownBest = -1;
 
         public HudScreen(Transform parent) : base(parent, "HUD")
         {
             const float bottom = 1f - ReservedHeight;
             _score = UiFactory.CreateText(Root, "Score", string.Empty, 64, TextAnchor.MiddleLeft,
-                new Vector2(0.17f, bottom), new Vector2(0.4f, 1f));
-            _lives = new LivesHearts(UiFactory.CreateRect(Root, "Lives", new Vector2(0.4f, bottom), new Vector2(0.6f, 1f)));
+                new Vector2(0.17f, bottom), new Vector2(0.34f, 1f));
+            // Wide enough for 5 hearts at full size on a 1080-wide screen; the row shrinks to fit anything narrower.
+            _lives = new LivesHearts(UiFactory.CreateRect(Root, "Lives", new Vector2(0.34f, bottom), new Vector2(0.66f, 1f)));
             _level = new LevelDisplay(UiFactory.CreateRect(Root, "Level", new Vector2(0.2f, 0f), new Vector2(0.8f, LevelBandHeight)));
             _best = UiFactory.CreateText(Root, "Best", string.Empty, 44, TextAnchor.MiddleRight,
-                new Vector2(0.6f, bottom), new Vector2(0.95f, 1f));
+                new Vector2(0.66f, bottom), new Vector2(0.95f, 1f));
+
+            var flyRect = UiFactory.CreateRect(Root, "Flying Heart", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
+            flyRect.sizeDelta = new Vector2(FlySize, FlySize);
+            _flyer = flyRect.gameObject.AddComponent<Image>();
+            _flyer.sprite = ProceduralSprites.CreateHeart();
+            _flyer.color = FlyColor;
+            _flyer.raycastTarget = false;
+            _flyer.enabled = false;
 
             UiFactory.CreateCornerIconButton(Root, "Pause Button", ProceduralSprites.CreatePause(), PauseIconSize,
                 PauseIconMargin, () => PauseClicked?.Invoke(), topLeft: true);
@@ -40,6 +59,30 @@ namespace Game.Runtime.UI
         public event Action PauseClicked;
 
         public void Show() => ShowRoot();
+
+        /// <summary>A new run: the row shows <paramref name="lives"/> whole hearts at once, with no gain animation.</summary>
+        public void ResetLives(int lives)
+        {
+            _flyAge = FlyTime;
+            _flyer.enabled = false;
+            _lives.Reset(lives);
+        }
+
+        /// <summary>
+        /// A life was gained by catching something at <paramref name="screenPoint"/>: a gold heart flies from there
+        /// into the row, and the new heart pops in when it arrives.
+        /// </summary>
+        public void FlyHeartToLives(Vector2 screenPoint, int lives)
+        {
+            _flyTarget = _lives.Gain(lives, FlyTime);
+            if (_flyTarget == null ||
+                !RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, screenPoint, null, out _flyStart))
+                return;
+
+            _flyAge = 0f;
+            _flyer.enabled = true;
+            PlaceFlyer(0f);
+        }
 
         public void SetStats(int score, int level, int lives, int best)
         {
@@ -55,6 +98,28 @@ namespace Game.Runtime.UI
         {
             _lives.Update(dt);
             _level.Update(dt);
+
+            if (_flyAge < FlyTime)
+            {
+                _flyAge += dt;
+                if (_flyAge >= FlyTime) _flyer.enabled = false;
+                else PlaceFlyer(_flyAge / FlyTime);
+            }
+        }
+
+        void PlaceFlyer(float t)
+        {
+            // The target heart may still be sliding into place, so aim at where it is now.
+            Vector2 end = Root.InverseTransformPoint(_flyTarget.position);
+            float ease = t * t * (3f - 2f * t);
+            Vector2 straight = Vector2.LerpUnclamped(_flyStart, end, ease);
+            Vector2 across = end - _flyStart;
+            Vector2 side = across.sqrMagnitude > 1f ? new Vector2(-across.y, across.x).normalized : Vector2.zero;
+            if (side.x > 0f) side = -side; // always bulge to the left, so every flight has the same shape
+            var rect = _flyer.rectTransform;
+            rect.anchoredPosition = straight + side * (FlyArc * Mathf.Sin(t * Mathf.PI));
+            rect.localScale = Vector3.one * Mathf.Lerp(1.4f, _flyTarget.localScale.x, ease);
+            rect.localRotation = Quaternion.Euler(0f, 0f, 25f * Mathf.Sin(t * Mathf.PI * 2f));
         }
     }
 }

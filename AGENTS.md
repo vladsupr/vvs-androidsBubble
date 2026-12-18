@@ -70,6 +70,13 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
   `IEvilContext`, and the presentation reacts to the events they cause (`Runtime/Evil/EvilPresenter`). Keep
   every number in the definition or in `EvilSettings`. Specs: `openspec/specs/evil-bubbles` and
   `evil-bubble-presentation`.
+- **Drops** (items that fall from the top and are caught by tapping, such as the health drop): a new kind is data, a
+  `DropDefinition` in `DropDefaults.Create` (size, fall speed, warning time, visual and audio keys) that names an
+  appearance rule (`IDropRule`) and an effect (`IDropEffect`) by id. New rules and effects are classes in
+  `Core/Drops/DropParts.cs`, registered by id in `DropRegistry.CreateDefault`, acting only through `IDropContext`.
+  Drops use their own random stream, so they never change the bubble sequence. The look is picked by `VisualKey` in
+  `Runtime/Drops/DropViews`, and `DropPresenter` reacts to the drop events. Specs: `openspec/specs/drops` and
+  `drop-presentation`.
 - **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single
