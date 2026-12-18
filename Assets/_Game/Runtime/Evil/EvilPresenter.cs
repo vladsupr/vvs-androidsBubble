@@ -10,11 +10,13 @@ namespace Game.Runtime.Evil
 {
     /// <summary>
     /// Everything the player sees and hears of the evil bubbles, driven only by <see cref="TapPopGame.Event"/>:
-    /// views, popups, intros and warnings, effects, shakes, sounds and the darker sky while Lucifer is around.
+    /// views, popups, intros and warnings (including the "BOSS" warning), effects, shakes, sounds and the darker sky
+    /// while Lucifer is around.
     /// The game rules never call into it.
     /// </summary>
     public sealed class EvilPresenter
     {
+        /// <summary>Shown while a (non-boss) evil type is announced. Bosses get the "BOSS" warning instead.</summary>
         const string DefaultWarning = "Something wicked this way comes…";
         const float PointsScale = 1.4f;       // "+30" is bigger than the 0.6 pop words
         const float PopTextScale = 1.5f;      // "LEGENDARY!", "GODLIKE!"
@@ -135,6 +137,9 @@ namespace Game.Runtime.Evil
                 case GameEventKind.EvilAnnounced:
                     OnAnnounced(e.Tag);
                     break;
+                case GameEventKind.BossIncoming:
+                    OnBossIncoming(e.Tag);
+                    break;
                 case GameEventKind.EvilCue:
                     OnCue(e.Cue, target);
                     break;
@@ -217,6 +222,17 @@ namespace Game.Runtime.Evil
             _banner.Flash(WarningFlash, 0.6f);
             _cameraRig.Shake(0.12f, definition.AnnounceSeconds);
             _audio.Play(definition.AudioKey, EvilSound.Laugh, 0.7f);
+        }
+
+        void OnBossIncoming(string typeId)
+        {
+            if (typeId == null || !_game.EvilTypes.TryGet(typeId, out var definition)) return;
+            float seconds = _game.Config.Evil.BossWarningSeconds;
+            _banner.ShowBoss(definition.Name, _art.Get(definition.VisualKey).Aura, seconds);
+            _banner.Flash(WarningFlash, 0.6f);
+            _cameraRig.Shake(0.12f, seconds);
+            _audio.Play(definition.AudioKey, EvilSound.Laugh, 0.7f);
+            _haptics.Heavy();
         }
 
         void OnCue(EvilCue cue, Target target)

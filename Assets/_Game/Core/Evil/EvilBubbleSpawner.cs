@@ -46,9 +46,11 @@ namespace Game.Core.Evil
 
         /// <summary>
         /// The evil type for this regular spawn, or null for a normal bubble. <paramref name="announced"/> lists types
-        /// waiting to appear; they count as on screen for limits and exclusivity.
+        /// waiting to appear; they count as on screen for limits and exclusivity. With <paramref name="bossesAllowed"/>
+        /// false (a boss sequence or its cooldown is running), boss types are left out; the random draws stay the same.
         /// </summary>
-        public EvilBubbleDefinition Choose(int level, IReadOnlyList<Target> onScreen, IReadOnlyList<EvilBubbleDefinition> announced, IRandom random)
+        public EvilBubbleDefinition Choose(int level, IReadOnlyList<Target> onScreen, IReadOnlyList<EvilBubbleDefinition> announced,
+            IRandom random, bool bossesAllowed = true)
         {
             if (!AnyUnlocked(level)) return null; // no random draw: plain game unchanged
             if (random.NextFloat() >= _settings.Share) return null;
@@ -57,7 +59,7 @@ namespace Game.Core.Evil
             float total = 0f;
             foreach (var d in _natural)
             {
-                if (EffectiveUnlockLevel(d) > level || !CanAppear(d, onScreen, announced)) continue;
+                if (EffectiveUnlockLevel(d) > level || (d.IsBoss && !bossesAllowed) || !CanAppear(d, onScreen, announced)) continue;
                 _eligible.Add(d);
                 total += d.SpawnWeight;
             }

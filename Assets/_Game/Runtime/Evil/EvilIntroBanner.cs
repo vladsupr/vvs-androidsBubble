@@ -9,13 +9,17 @@ namespace Game.Runtime.Evil
     /// <summary>
     /// Evil overlays on the UI canvas, none of which block taps:
     /// the one-time intro banner (name and hint of a new evil type, ~2.5 s, queued if several arrive at once),
-    /// the "Something wicked this way comes…" warning while Lucifer is announced, and a coloured full-screen flash.
+    /// the warning text while an evil type is announced, the big "BOSS" warning (with the boss's name) before a boss
+    /// appears, and a coloured full-screen flash.
     /// Uses scaled time, so everything freezes on the pause screen.
     /// </summary>
     public sealed class EvilIntroBanner
     {
         const float IntroDuration = 2.5f;
         const float IntroFade = 0.25f;
+        const int WarningFontSize = 64;
+        const int BossFontSize = 170;
+        const string BossText = "BOSS";
 
         readonly struct Intro
         {
@@ -30,6 +34,7 @@ namespace Game.Runtime.Evil
         readonly Text _introHint;
         readonly Text _warning;
         readonly TextFx _warningFx;
+        readonly Text _bossName;
         readonly Image _flash;
         readonly Queue<Intro> _queue = new Queue<Intro>();
 
@@ -39,6 +44,7 @@ namespace Game.Runtime.Evil
         float _flashLeft;
         float _flashTotal;
         Color _flashColor;
+        Color _bossNameColor;
 
         public EvilIntroBanner(RectTransform layer)
         {
@@ -65,13 +71,19 @@ namespace Game.Runtime.Evil
             _intro.gameObject.SetActive(false);
 
             // Warning: big red words in the middle of the screen, with a flame gradient.
-            _warning = UiFactory.CreateText(layer, "Evil Warning", string.Empty, 64, TextAnchor.MiddleCenter, new Vector2(0.03f, 0.45f), new Vector2(0.97f, 0.6f));
+            _warning = UiFactory.CreateText(layer, "Evil Warning", string.Empty, WarningFontSize, TextAnchor.MiddleCenter, new Vector2(0.03f, 0.45f), new Vector2(0.97f, 0.6f));
             _warning.fontStyle = FontStyle.Bold;
             _warningFx = _warning.gameObject.AddComponent<TextFx>();
             _warningFx.Top = new Color(1f, 0.55f, 0.15f);
             _warningFx.Bottom = new Color(0.85f, 0.05f, 0.05f);
             _warning.gameObject.AddComponent<Outline>().effectColor = new Color(0.1f, 0f, 0f, 0.9f);
             _warning.gameObject.SetActive(false);
+
+            // Boss name: under the "BOSS" warning, in the boss's colour.
+            _bossName = UiFactory.CreateText(layer, "Boss Name", string.Empty, 64, TextAnchor.UpperCenter, new Vector2(0.03f, 0.37f), new Vector2(0.97f, 0.45f));
+            _bossName.fontStyle = FontStyle.Bold;
+            _bossName.gameObject.AddComponent<Outline>().effectColor = new Color(0.1f, 0f, 0f, 0.9f);
+            _bossName.gameObject.SetActive(false);
         }
 
         /// <summary>Queues the intro banner for a type seen for the first time.</summary>
@@ -83,9 +95,25 @@ namespace Game.Runtime.Evil
 
         public void ShowWarning(string text, float seconds)
         {
+            _bossName.gameObject.SetActive(false);
+            _warning.fontSize = WarningFontSize;
             _warning.text = text;
             _warningTotal = _warningLeft = Mathf.Max(0.5f, seconds);
             _warning.gameObject.SetActive(true);
+        }
+
+        /// <summary>The big "BOSS" warning with the boss's name under it, for <paramref name="seconds"/>.</summary>
+        public void ShowBoss(string name, Color color, float seconds)
+        {
+            _warning.fontSize = BossFontSize;
+            _warning.text = BossText;
+            _warningTotal = _warningLeft = Mathf.Max(0.5f, seconds);
+            _warning.gameObject.SetActive(true);
+
+            _bossName.text = name;
+            _bossNameColor = Color.Lerp(color, Color.white, 0.35f);
+            _bossName.color = _bossNameColor;
+            _bossName.gameObject.SetActive(true);
         }
 
         public void Flash(Color color, float seconds)
@@ -101,6 +129,7 @@ namespace Game.Runtime.Evil
             _introLeft = _warningLeft = _flashLeft = 0f;
             _intro.gameObject.SetActive(false);
             _warning.gameObject.SetActive(false);
+            _bossName.gameObject.SetActive(false);
             _flash.enabled = false;
         }
 
@@ -122,13 +151,23 @@ namespace Game.Runtime.Evil
             if (_warningLeft > 0f)
             {
                 _warningLeft -= deltaTime;
-                if (_warningLeft <= 0f) _warning.gameObject.SetActive(false);
+                if (_warningLeft <= 0f)
+                {
+                    _warning.gameObject.SetActive(false);
+                    _bossName.gameObject.SetActive(false);
+                }
                 else
                 {
                     float shown = _warningTotal - _warningLeft;
                     float alpha = Mathf.Min(1f, Mathf.Min(shown, _warningLeft) / 0.3f);
                     _warning.color = new Color(1f, 1f, 1f, alpha);
                     _warning.rectTransform.localScale = Vector3.one * (1f + 0.04f * Mathf.Sin(shown * 9f));
+                    if (_bossName.gameObject.activeSelf)
+                    {
+                        var c = _bossNameColor;
+                        c.a *= alpha;
+                        _bossName.color = c;
+                    }
                 }
             }
 

@@ -372,9 +372,9 @@ namespace Game.Tests
 
             Tap(game, eye);
 
-            Assert.That(eye.HitPoints, Is.EqualTo(2));
+            Assert.That(eye.HitPoints, Is.EqualTo(3));
             Assert.That(game.Score, Is.Zero);
-            Assert.That(events.Any(e => e.Kind == GameEventKind.TargetHit && e.Target == eye && e.Value == 2), Is.True);
+            Assert.That(events.Any(e => e.Kind == GameEventKind.TargetHit && e.Target == eye && e.Value == 3), Is.True);
         }
 
         [Test]
@@ -404,7 +404,7 @@ namespace Game.Tests
             game.Event += e => kinds.Add(e.Kind);
 
             Assert.That(game.TryTap(eye.X, eye.Y), Is.False);
-            Assert.That(eye.HitPoints, Is.EqualTo(2));
+            Assert.That(eye.HitPoints, Is.EqualTo(3));
             Assert.That(kinds, Has.No.Member(GameEventKind.TapMissed));
         }
 
@@ -515,6 +515,11 @@ namespace Game.Tests
 
             var bomb = Spawn(game, EvilBubbleDefaults.Hellbomb, 4.5f, 7.8f); // edge gap ~0.9 < 1.5 x radius
             Tap(game, bomb);
+            Tap(game, bomb);
+            Assert.That(bomb.Evil.Cracked, Is.True);
+            Assert.That(bomb.HitPoints, Is.EqualTo(1), "three taps needed");
+            Assert.That(Normals(game).Count(), Is.EqualTo(2), "no blast before it pops");
+            Tap(game, bomb);
 
             Assert.That(game.Score, Is.EqualTo(40 + 10 + 10));
             Assert.That(game.PopsThisRun, Is.EqualTo(3));
@@ -528,8 +533,8 @@ namespace Game.Tests
             game.Event += events.Add;
             var bomb = Spawn(game, EvilBubbleDefaults.Hellbomb, 4.5f, 9f);
 
-            Run(game, 3.9f);
-            Assert.That(game.Targets, Does.Contain(bomb), "waits at the top for its countdown");
+            Run(game, 5.9f);
+            Assert.That(game.Targets, Does.Contain(bomb), "waits at the top for its 6 s countdown");
             Assert.That(bomb.Y, Is.EqualTo(AreaHeight - bomb.CurrentRadius).Within(1e-3f));
 
             Run(game, 0.2f);
@@ -559,33 +564,55 @@ namespace Game.Tests
         }
 
         [Test]
-        public void WatcherEye_SpeedsUpOnMissedTapsUpToTwo()
+        public void WatcherEye_SpeedsUpOnMissedTapsUpToTwoPointFour()
         {
             var game = CreateGame();
             var eye = Spawn(game, EvilBubbleDefaults.WatcherEye, 1f, 1f);
-            Assume.That(eye.Evil.Speed, Is.EqualTo(1.2f).Within(1e-4f));
+            Assume.That(eye.Evil.Speed, Is.EqualTo(1.45f).Within(1e-4f));
 
             game.TryTap(8.5f, 11.5f); // empty corner
-            Assert.That(eye.Evil.Speed, Is.EqualTo(1.4f).Within(1e-4f));
+            Assert.That(eye.Evil.Speed, Is.EqualTo(1.65f).Within(1e-4f));
 
             for (int i = 0; i < 10; i++) game.TryTap(8.5f, 11.5f);
-            Assert.That(eye.Evil.Speed, Is.EqualTo(2f).Within(1e-4f));
+            Assert.That(eye.Evil.Speed, Is.EqualTo(2.4f).Within(1e-4f));
         }
 
         [Test]
-        public void Lucifer_IsAnnouncedTwoSecondsAhead()
+        public void WatcherEye_EscapeCostsALife()
         {
             var game = CreateGame();
+            Spawn(game, EvilBubbleDefaults.WatcherEye, 4.5f, 6f);
+
+            Run(game, 13.9f);
+            Assert.That(Of(game, EvilBubbleDefaults.WatcherEye).Count(), Is.EqualTo(1));
+            Run(game, 0.2f);
+
+            Assert.That(Of(game, EvilBubbleDefaults.WatcherEye), Is.Empty);
+            Assert.That(game.Lives, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void ForcedBoss_WarnsAtOnceAndAppearsTwoSecondsLater()
+        {
+            var game = CreateGame(normals: true);
+            game.Tick(0.01f); // a normal bubble on screen: a forced boss does not wait for it
             var events = new List<GameEvent>();
             game.Event += events.Add;
 
             game.ForceSpawnEvil(EvilBubbleDefaults.Lucifer);
-            Assert.That(events.Any(e => e.Kind == GameEventKind.EvilAnnounced && e.Tag == EvilBubbleDefaults.Lucifer), Is.True);
+            Assert.That(events.Any(e => e.Kind == GameEventKind.BossIncoming && e.Tag == EvilBubbleDefaults.Lucifer), Is.True);
+            Assert.That(events.Any(e => e.Kind == GameEventKind.EvilAnnounced), Is.False, "the boss warning replaces the announcement");
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Warning));
+
+            game.ForceSpawnEvil(EvilBubbleDefaults.WatcherEye); // ignored while a sequence runs
             Run(game, 1.9f);
             Assert.That(Of(game, EvilBubbleDefaults.Lucifer), Is.Empty);
 
             Run(game, 0.2f);
             Assert.That(Of(game, EvilBubbleDefaults.Lucifer).Count(), Is.EqualTo(1));
+            Assert.That(Of(game, EvilBubbleDefaults.WatcherEye), Is.Empty);
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Fight));
+            Assert.That(game.BossTarget, Is.SameAs(Of(game, EvilBubbleDefaults.Lucifer).Single()));
         }
 
         [Test]
@@ -597,12 +624,15 @@ namespace Game.Tests
             var events = new List<GameEvent>();
             game.Event += events.Add;
 
-            Tap(game, lucifer); // 5 HP: ring burns the normal bubble, no points
+            Tap(game, lucifer); // 7 HP: ring burns the normal bubble, no points
             Assert.That(Normals(game), Is.Empty);
             Assert.That(game.Score, Is.Zero);
             Assert.That(game.PopsThisRun, Is.Zero);
             Assert.That(events.Any(e => e.Kind == GameEventKind.TargetDestroyed), Is.True);
 
+            Tap(game, lucifer); // 6 HP
+            Tap(game, lucifer); // 5 HP
+            Assert.That(Of(game, EvilBubbleDefaults.Imp), Is.Empty);
             Tap(game, lucifer); // 4 HP: summon 2 Imps
             Assert.That(Of(game, EvilBubbleDefaults.Imp).Count(), Is.EqualTo(2));
 
@@ -612,7 +642,39 @@ namespace Game.Tests
 
             game.Tick(0.01f);
             Assert.That(lucifer.Evil.Rage, Is.True);
-            Assert.That(lucifer.Evil.Speed, Is.GreaterThanOrEqualTo(1.5f));
+            Assert.That(lucifer.Evil.Speed, Is.GreaterThanOrEqualTo(2.2f));
+        }
+
+        [Test]
+        public void Lucifer_TeleportsElsewhereEveryFewSecondsAndAbsorbsTapsMeanwhile()
+        {
+            var game = CreateGame();
+            var lucifer = Spawn(game, EvilBubbleDefaults.Lucifer, 4.5f, 6f);
+            Assume.That(lucifer.Evil.Speed, Is.EqualTo(1.5f).Within(1e-4f));
+            float outX = 0f, outY = 0f, inX = 0f, inY = 0f, outTime = -1f;
+            int ins = 0;
+            var kinds = new List<GameEventKind>();
+            game.Event += e =>
+            {
+                kinds.Add(e.Kind);
+                if (e.Target != lucifer) return;
+                if (e.Cue == EvilCue.TeleportOut && outTime < 0f) { outX = lucifer.X; outY = lucifer.Y; outTime = e.Time; }
+                if (e.Cue == EvilCue.TeleportIn && ins++ == 0) { inX = lucifer.X; inY = lucifer.Y; }
+            };
+
+            for (int i = 0; i < 250 && outTime < 0f; i++) game.Tick(0.02f); // within 5 s
+            Assert.That(outTime, Is.InRange(3f, 5.05f), "first teleport after 3-5 s");
+            Assert.That(lucifer.Evil.Teleporting, Is.True);
+
+            Assert.That(game.TryTap(lucifer.X, lucifer.Y), Is.False, "absorbed while it flashes");
+            Assert.That(lucifer.HitPoints, Is.EqualTo(8));
+            Assert.That(kinds, Has.No.Member(GameEventKind.TapMissed));
+
+            Run(game, 0.4f);
+            Assert.That(ins, Is.EqualTo(1));
+            Assert.That(lucifer.Evil.Teleporting, Is.False);
+            float moved = (float)Math.Sqrt((inX - outX) * (inX - outX) + (inY - outY) * (inY - outY));
+            Assert.That(moved, Is.GreaterThanOrEqualTo(0.25f * AreaHeight), "a different part of the screen");
         }
 
         [Test]
@@ -634,11 +696,17 @@ namespace Game.Tests
         {
             var game = CreateGame(normals: true);
             BankFirstNormalPop(game);
-            for (int i = 0; i < 3; i++) Tap(game, Spawn(game, EvilBubbleDefaults.Hellbomb, 4.5f, 3f)); // 3 x 40
+            for (int i = 0; i < 3; i++)
+            {
+                var bomb = Spawn(game, EvilBubbleDefaults.Hellbomb, 4.5f, 3f);
+                for (int hit = 0; hit < 3; hit++) Tap(game, bomb); // 3 x 40
+            }
             Assume.That(game.Score, Is.EqualTo(130));
 
             Spawn(game, EvilBubbleDefaults.Lucifer, 4.5f, 6f);
-            Run(game, 15.05f);
+            Run(game, 17.9f);
+            Assert.That(Of(game, EvilBubbleDefaults.Lucifer).Count(), Is.EqualTo(1), "18 s lifetime");
+            Run(game, 0.15f);
 
             Assert.That(Of(game, EvilBubbleDefaults.Lucifer), Is.Empty);
             Assert.That(game.Score, Is.EqualTo(117), "130 - 10% (13)");
@@ -651,7 +719,9 @@ namespace Game.Tests
             var game = CreateGame();
             var lucifer = Spawn(game, EvilBubbleDefaults.Lucifer, 4.5f, 6f);
 
-            for (int i = 0; i < 6; i++) Tap(game, lucifer);
+            for (int i = 0; i < 7; i++) Tap(game, lucifer);
+            Assert.That(game.Targets, Has.Member(lucifer), "eight taps needed");
+            Tap(game, lucifer);
 
             Assert.That(game.Targets, Has.No.Member(lucifer));
             Assert.That(game.Score, Is.EqualTo(666));
@@ -665,6 +735,183 @@ namespace Game.Tests
             Run(game, 2.1f);
             Assert.That(game.TargetTimeScale, Is.EqualTo(1f));
         }
+        // ---- Boss-bubbles --------------------------------------------------------------------------
+
+        [Test]
+        public void Boss_DefaultBossesAreHellbombWatcherEyeAndLucifer()
+        {
+            var registry = EvilBubbleRegistry.CreateDefault(new EvilSettings());
+
+            Assert.That(registry.Definitions.Where(d => d.IsBoss).Select(d => d.Id), Is.EquivalentTo(new[]
+            {
+                EvilBubbleDefaults.Hellbomb, EvilBubbleDefaults.WatcherEye, EvilBubbleDefaults.Lucifer,
+            }));
+        }
+
+        [Test]
+        public void Registry_RejectsABossThatCannotCostALife()
+        {
+            var settings = WithType(new BehaviorSpec("rise"), new BehaviorSpec("stealPoints").With("amount", 5f));
+            settings.Types[0].IsBoss = true;
+
+            var error = Assert.Throws<ArgumentException>(() => EvilBubbleRegistry.CreateDefault(settings));
+            Assert.That(error.Message, Does.Contain("gremlin").And.Contain("loseLife"));
+        }
+
+        [Test]
+        public void Spawner_LeavesBossesOutWhenNotAllowed()
+        {
+            var settings = new EvilSettings();
+            var registry = EvilBubbleRegistry.CreateDefault(settings);
+            var spawner = new EvilBubbleSpawner(settings, registry);
+            var random = new SystemRandom(5);
+            var chosen = new HashSet<string>();
+
+            for (int i = 0; i < 2000; i++)
+                chosen.Add(spawner.Choose(30, Array.Empty<Target>(), Array.Empty<EvilBubbleDefinition>(), random, bossesAllowed: false)?.Id ?? "normal");
+
+            Assert.That(chosen.Where(id => id != "normal").Any(id => registry.Get(id).IsBoss), Is.False);
+            Assert.That(chosen, Does.Contain(EvilBubbleDefaults.Imp));
+        }
+
+        /// <summary>
+        /// A game where every regular spawn picks <paramref name="bossId"/> (unlocked from level 1) whenever bosses are
+        /// allowed, and a normal bubble otherwise; 5 spawns per second, normal bubbles never expire.
+        /// </summary>
+        static TapPopGame BossGame(string bossId = EvilBubbleDefaults.Hellbomb) => CreateGame(slowSpawns: false, normals: true, configure: c =>
+        {
+            c.SpawnPace = new[] { new SpawnPaceCheckpoint(1, 5f) };
+            c.Evil.Share = 1f;
+            foreach (var d in c.Evil.Types)
+            {
+                d.SpawnWeight = d.Id == bossId ? 1f : 0f;
+                if (d.Id == bossId) d.UnlockLevel = 1;
+            }
+        });
+
+        [Test]
+        public void Boss_WaitsForAnEmptyScreenThenWarnsThenIsFoughtAlone()
+        {
+            var game = BossGame();
+            var events = new List<GameEvent>();
+            game.Event += events.Add;
+            var wraith = Spawn(game, EvilBubbleDefaults.Wraith, 4.5f, 1f); // still on screen when the boss is picked
+
+            game.Tick(0.01f); // the first regular spawn picks the boss
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Clearing));
+            Assert.That(game.PendingBoss.Id, Is.EqualTo(EvilBubbleDefaults.Hellbomb));
+            Assert.That(events.Any(e => e.Kind == GameEventKind.BossQueued && e.Tag == EvilBubbleDefaults.Hellbomb), Is.True);
+
+            Run(game, 1f); // 5 spawns per second, yet nothing new appears
+            Assert.That(game.Targets, Is.EquivalentTo(new[] { wraith }));
+            Assert.That(events.Any(e => e.Kind == GameEventKind.BossIncoming), Is.False, "waits for the wraith");
+
+            Tap(game, wraith); // the screen is empty
+            game.Tick(0.01f);
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Warning));
+            Assert.That(events.Any(e => e.Kind == GameEventKind.BossIncoming && e.Tag == EvilBubbleDefaults.Hellbomb), Is.True);
+
+            Run(game, 1.9f);
+            Assert.That(game.Targets, Is.Empty, "nothing spawns during the warning");
+            Run(game, 0.15f);
+            var bomb = Of(game, EvilBubbleDefaults.Hellbomb).Single();
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Fight));
+            Assert.That(game.BossTarget, Is.SameAs(bomb));
+
+            Run(game, 1f);
+            Assert.That(game.Targets, Is.EquivalentTo(new[] { bomb }), "fought alone");
+
+            for (int i = 0; i < 3; i++) Tap(game, bomb);
+            Assert.That(game.Targets, Is.Empty);
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.None));
+            Assert.That(events.Count(e => e.Kind == GameEventKind.BossEnded && e.Value == 1 && e.Tag == EvilBubbleDefaults.Hellbomb), Is.EqualTo(1));
+
+            Run(game, 0.15f);
+            Assert.That(game.Targets, Is.Empty, "the next spawn waits one interval (0.2 s)");
+            Run(game, 0.1f);
+            Assert.That(Normals(game).Count(), Is.EqualTo(1), "regular spawning resumed; the cooldown keeps bosses out");
+        }
+
+        [Test]
+        public void Boss_EscapeEndsTheFightAndCostsALife()
+        {
+            var game = CreateGame();
+            var events = new List<GameEvent>();
+            game.Event += events.Add;
+
+            game.ForceSpawnEvil(EvilBubbleDefaults.WatcherEye);
+            Run(game, 2.05f);
+            Assume.That(game.BossPhase, Is.EqualTo(BossPhase.Fight));
+
+            Run(game, 14.1f);
+
+            Assert.That(Of(game, EvilBubbleDefaults.WatcherEye), Is.Empty);
+            Assert.That(game.Lives, Is.EqualTo(2));
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.None));
+            Assert.That(events.Any(e => e.Kind == GameEventKind.BossEnded && e.Value == 0), Is.True);
+            Assert.That(game.BossCooldownLeft, Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void Boss_SummonsStillAppearDuringTheFight()
+        {
+            var game = BossGame(EvilBubbleDefaults.Lucifer);
+            game.ForceSpawnEvil(EvilBubbleDefaults.Lucifer);
+            Run(game, 2.05f);
+            var lucifer = game.BossTarget;
+            Assume.That(lucifer, Is.Not.Null);
+
+            for (int i = 0; i < 4; i++) Tap(game, lucifer); // 8 -> 4 HP: two Imps
+            Assert.That(Of(game, EvilBubbleDefaults.Imp).Count(), Is.EqualTo(2));
+
+            Run(game, 0.5f); // 5 spawns per second, but none during the fight
+            Assert.That(Normals(game), Is.Empty);
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.Fight));
+        }
+
+        [Test]
+        public void Boss_CooldownKeepsBossesOutForThirtySeconds()
+        {
+            var game = BossGame();
+            var queuedAt = new List<float>();
+            game.Event += e => { if (e.Kind == GameEventKind.BossQueued) queuedAt.Add(e.Time); };
+
+            game.ForceSpawnEvil(EvilBubbleDefaults.Hellbomb);
+            Run(game, 2.05f);
+            var bomb = game.BossTarget;
+            for (int i = 0; i < 3; i++) Tap(game, bomb);
+            float endedAt = game.ElapsedTime;
+            Assume.That(game.BossCooldownLeft, Is.EqualTo(30f));
+
+            // Keep popping the normal bubbles that spawn meanwhile, so a boss could appear at any time.
+            for (int i = 0; i < 31 * 20 && queuedAt.Count == 0; i++)
+            {
+                game.Tick(0.05f);
+                foreach (var t in game.Targets.ToArray()) if (!t.IsEvil) Tap(game, t);
+            }
+
+            Assert.That(queuedAt.Count, Is.EqualTo(1), "a boss is picked again once the cooldown is over");
+            Assert.That(queuedAt[0] - endedAt, Is.InRange(29.95f, 30.3f));
+        }
+
+        [Test]
+        public void Boss_SequenceResetsOnGameOverAndRestart()
+        {
+            var game = BossGame();
+            Spawn(game, EvilBubbleDefaults.Wraith, 4.5f, 1f);
+            game.Tick(0.01f);
+            Assume.That(game.BossPhase, Is.EqualTo(BossPhase.Clearing));
+
+            for (int i = 0; i < 3; i++) Context(game).LoseLife(null);
+            Assert.That(game.IsGameOver, Is.True);
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.None));
+            Assert.That(game.PendingBoss, Is.Null);
+
+            game.Restart();
+            Assert.That(game.BossPhase, Is.EqualTo(BossPhase.None));
+            Assert.That(game.BossCooldownLeft, Is.Zero);
+        }
+
         // ---- Intro log -----------------------------------------------------------------------------
 
         sealed class MemoryStore : IKeyValueStore

@@ -104,6 +104,13 @@ namespace Game.Core.Evil
         /// <summary>Seconds of warning before it appears (0 = appears at once).</summary>
         public float AnnounceSeconds;
 
+        /// <summary>
+        /// A boss-bubble: when a regular spawn picks it, spawning stops until the screen is empty, a boss warning plays
+        /// (<see cref="EvilSettings.BossWarningSeconds"/>) and it is fought alone. Ignores <see cref="AnnounceSeconds"/>.
+        /// A boss must have a <c>loseLife</c> escape behavior: letting a boss get away always costs a life.
+        /// </summary>
+        public bool IsBoss;
+
         /// <summary>Not popped or destroyed by other bubbles' area effects (explosions, rings).</summary>
         public bool ImmuneToAreaEffects;
 
@@ -140,6 +147,12 @@ namespace Game.Core.Evil
         /// <summary>The <see cref="SpawnZone.Middle"/> band, as fractions of the height.</summary>
         public float MiddleZoneBottom = 0.3f;
         public float MiddleZoneTop = 0.7f;
+
+        /// <summary>Seconds the "BOSS" warning shows, once the screen is empty, before the boss appears.</summary>
+        public float BossWarningSeconds = 2f;
+
+        /// <summary>Seconds of play after a boss fight ends during which no boss can be picked.</summary>
+        public float BossCooldownSeconds = 30f;
 
         public EvilBubbleDefinition[] Types = EvilBubbleDefaults.Create();
     }

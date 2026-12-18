@@ -7,11 +7,12 @@ namespace Game.Core.Evil
     /// <para><b>How to add an evil bubble type</b></para>
     /// <list type="number">
     /// <item>Add a definition to <see cref="Create"/> (or to <c>GameConfig.Evil.Types</c> at runtime): id, name, hint,
-    /// size, HP, speeds, points, unlock level, spawn weight, lifetime, zone, asset keys and a list of behaviors.</item>
+    /// size, HP, speeds, points, unlock level, spawn weight, lifetime, zone, asset keys and a list of behaviors.
+    /// Set <c>IsBoss</c> for a boss-bubble (fought alone after a "BOSS" warning); a boss must have <c>loseLife</c>.</item>
     /// <item>Compose its behavior from the registered ids (see <see cref="EvilBubbleRegistry.CreateDefault"/>):
     /// movement (rise, drift, hover, jitter, sine, wobble, avoidPointer, dash, stopAtTop), on-hit (crack, teleport,
     /// fireRing, summonAtHp), on-pop (split, areaExplosion, slowMotion), on-escape (stealPoints, stealScorePercent,
-    /// loseLife), timed (phase, possess) and on-player-miss (speedUpOnMiss). Each takes named parameters.</item>
+    /// loseLife), timed (phase, possess, teleportEvery) and on-player-miss (speedUpOnMiss). Each takes named parameters.</item>
     /// <item>Only if it needs a brand-new trick: write one class deriving from <see cref="EvilBehavior"/> that implements
     /// the hook interface(s) it needs, and register it by id in <see cref="EvilBubbleRegistry.CreateDefault"/>.</item>
     /// <item>Optional art and sounds: the presentation looks them up by <c>VisualKey</c> / <c>AudioKey</c>; unknown keys
@@ -102,46 +103,50 @@ namespace Game.Core.Evil
             },
             new EvilBubbleDefinition
             {
-                Id = Hellbomb, Name = "Hellbomb", Hint = "Pop it within 4 seconds for a combo blast, or it blows up on you!",
-                Size = 1.1f, HitPoints = 1, BaseSpeed = 1f, MaxSpeed = 1f, Points = 40,
-                UnlockLevel = 12, SpawnWeight = 6f, Lifetime = 4f, Zone = SpawnZone.Bottom, MaxOnScreen = 1,
+                Id = Hellbomb, Name = "Hellbomb", Hint = "Three taps within 6 seconds, or it blows up on you!",
+                Size = 1.1f, HitPoints = 3, BaseSpeed = 1.2f, MaxSpeed = 1.2f, Points = 40,
+                UnlockLevel = 12, SpawnWeight = 6f, Lifetime = 6f, Zone = SpawnZone.Bottom, MaxOnScreen = 1, IsBoss = true,
                 VisualKey = "evil.hellbomb", AudioKey = "evil.hellbomb",
                 Behaviors = new[]
                 {
                     new BehaviorSpec("rise"),
                     new BehaviorSpec("stopAtTop"),
+                    new BehaviorSpec("crack"),
                     new BehaviorSpec("areaExplosion").With("radiusFactor", 1.5f).With("awardPoints", 1f),
                     new BehaviorSpec("loseLife").With("count", 1f).With("shake", 1f),
                 },
             },
             new EvilBubbleDefinition
             {
-                Id = WatcherEye, Name = "Watcher Eye", Hint = "Three hits. It teleports when struck, and every miss makes it faster.",
-                Size = 0.9f, HitPoints = 3, BaseSpeed = 1.2f, MaxSpeed = 2f, Points = 100,
-                UnlockLevel = 15, SpawnWeight = 4f, Lifetime = 12f, Zone = SpawnZone.Anywhere, MaxOnScreen = 1,
+                Id = WatcherEye, Name = "Watcher Eye", Hint = "Four hits. It teleports when struck, every miss makes it faster, and it takes a life if it gets away!",
+                Size = 0.9f, HitPoints = 4, BaseSpeed = 1.45f, MaxSpeed = 2.4f, Points = 100,
+                UnlockLevel = 15, SpawnWeight = 4f, Lifetime = 14f, Zone = SpawnZone.Anywhere, MaxOnScreen = 1, IsBoss = true,
                 VisualKey = "evil.watcherEye", AudioKey = "evil.watcherEye", PopText = "LEGENDARY!",
                 Behaviors = new[]
                 {
                     new BehaviorSpec("drift").With("bounceTop", 1f),
                     new BehaviorSpec("teleport").With("minDistanceFraction", 0.3f).With("flash", 0.3f).With("invincible", 2f),
                     new BehaviorSpec("speedUpOnMiss").With("step", 0.2f),
+                    new BehaviorSpec("loseLife").With("count", 1f).With("shake", 1f),
                 },
             },
             new EvilBubbleDefinition
             {
-                Id = Lucifer, Name = "Lucifer", Hint = "Six hits. It burns bubbles, summons Imps and steals a life if it escapes!",
-                Size = 1.6f, HitPoints = 6, BaseSpeed = 1f, MaxSpeed = 2.2f, Points = 666,
-                UnlockLevel = 20, SpawnWeight = 2f, Lifetime = 15f, Zone = SpawnZone.Middle, MaxOnScreen = 1,
-                ExclusiveWith = new[] { Hellbomb, WatcherEye }, AnnounceSeconds = 2f, ImmuneToAreaEffects = true,
+                Id = Lucifer, Name = "Lucifer", Hint = "Eight hits. Fast, it teleports, burns bubbles, summons Imps and steals a life if it escapes!",
+                Size = 1.6f, HitPoints = 8, BaseSpeed = 1.5f, MaxSpeed = 3.2f, Points = 666,
+                UnlockLevel = 20, SpawnWeight = 2f, Lifetime = 18f, Zone = SpawnZone.Middle, MaxOnScreen = 1, IsBoss = true,
+                ExclusiveWith = new[] { Hellbomb, WatcherEye }, ImmuneToAreaEffects = true,
                 VisualKey = "evil.lucifer", AudioKey = "evil.lucifer", PopText = "GODLIKE!",
                 Behaviors = new[]
                 {
                     new BehaviorSpec("hover").With("driftFactor", 0.35f),
                     new BehaviorSpec("avoidPointer").With("distanceFraction", 0.25f).With("strength", 1.2f),
-                    new BehaviorSpec("dash").With("interval", 2.5f).With("rageInterval", 1.5f).With("speed", 2.2f)
-                        .With("duration", 0.4f).With("warning", 0.3f).With("rageBelowHp", 3f).With("rageBaseSpeed", 1.5f),
+                    new BehaviorSpec("dash").With("interval", 2f).With("rageInterval", 1.2f).With("speed", 3.2f)
+                        .With("duration", 0.4f).With("warning", 0.3f).With("rageBelowHp", 3f).With("rageBaseSpeed", 2.2f),
                     new BehaviorSpec("fireRing").With("radiusFactor", 2f).With("normalOnly", 1f).With("awardPoints", 0f),
                     new BehaviorSpec("summonAtHp").With("hp1", 4f).With("hp2", 2f).With("count", 2f).With("into", Imp),
+                    new BehaviorSpec("teleportEvery").With("intervalMin", 3f).With("intervalMax", 5f)
+                        .With("minDistanceFraction", 0.25f).With("flash", 0.35f).With("invincible", 0.3f),
                     new BehaviorSpec("possess").With("interval", 5f).With("into", Imp),
                     new BehaviorSpec("stealScorePercent").With("percent", 10f),
                     new BehaviorSpec("loseLife").With("count", 1f).With("shake", 1f),
