@@ -110,7 +110,16 @@ namespace Game.Tests
         }
 
         // Targets never expire, so long ticks only advance play time.
-        static GameConfig LongLivedTargets() => new GameConfig { TargetLifetime = 100000f };
+        /// <summary>
+        /// Long runs that tap the centre: drops are off, because a falling drop is hit-tested before bubbles and would
+        /// take one of the counted taps.
+        /// </summary>
+        static GameConfig LongLivedTargets()
+        {
+            var config = new GameConfig { TargetLifetime = 100000f };
+            config.Drops.Enabled = false;
+            return config;
+        }
 
         /// <summary>Pops <paramref name="count"/> bubbles, waiting for each to spawn (all spawn at the centre).</summary>
         static void PopBubbles(TapPopGame game, int count)

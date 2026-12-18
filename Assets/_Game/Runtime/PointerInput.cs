@@ -80,6 +80,18 @@ namespace Game.Runtime
 #endif
         }
 
+        /// <summary>Development helper: the H key forces a health drop (Editor and development builds only).</summary>
+        public static bool DebugHealthDropPressedThisFrame()
+        {
+            if (!Debug.isDebugBuild) return false; // true in the Editor and in development builds
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            return keyboard != null && keyboard.hKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.H);
+#endif
+        }
+
         /// <summary>Development helper: the A key previews the next accolade (Editor and development builds only).</summary>
         public static bool DebugNextAccoladePressedThisFrame()
         {

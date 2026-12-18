@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Drops;
 using Game.Core.Evil;
 
 namespace Game.Core
@@ -11,7 +12,7 @@ namespace Game.Core
     /// Evil bubbles plug in through <see cref="IEvilContext"/> (implemented here), so their behaviors change score,
     /// lives and bubbles only through the same rules and events as everything else.
     /// </summary>
-    public sealed class TapPopGame : IEvilContext
+    public sealed class TapPopGame : IEvilContext, IDropContext
     {
         readonly Predicate<Target> _isRemoved = t => t.IsRemoved; // cached: no allocation per flush
 
@@ -32,8 +33,16 @@ namespace Game.Core
         Target _bossTarget;
         float _bossWarningLeft;
         float _bossCooldownLeft;
+        readonly IRandom _dropRandom;
+        readonly DropRegistry _dropRegistry;
+        readonly IDropRule[] _dropRules;
+        readonly IDropEffect[] _dropEffects;
+        readonly bool[] _dropDue; // a rule fired while a drop of its kind was still on screen
+        readonly List<Drop> _drops = new List<Drop>();
+        int _nextDropId = 1;
 
-        public TapPopGame(GameConfig config, IRandom random, float width, float height)
+        /// <param name="dropRandom">The drops' own random stream; null = seeded from <see cref="DropSettings.Seed"/>. Separate, so drops never change the bubbles' sequence.</param>
+        public TapPopGame(GameConfig config, IRandom random, float width, float height, IRandom dropRandom = null)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _random = random ?? throw new ArgumentNullException(nameof(random));
@@ -44,6 +53,21 @@ namespace Game.Core
 
             _evilRegistry = EvilBubbleRegistry.CreateDefault(config.Evil);
             _evilSpawner = new EvilBubbleSpawner(config.Evil, _evilRegistry);
+
+            if (config.Drops == null) throw new ArgumentNullException(nameof(GameConfig.Drops));
+            if (config.MaxLives < 1) throw new ArgumentOutOfRangeException(nameof(GameConfig.MaxLives));
+            _dropRandom = dropRandom ?? new SystemRandom(config.Drops.Seed);
+            _dropRegistry = DropRegistry.CreateDefault(config.Drops);
+            int kinds = _dropRegistry.Definitions.Count;
+            _dropRules = new IDropRule[kinds];
+            _dropEffects = new IDropEffect[kinds];
+            _dropDue = new bool[kinds];
+            for (int i = 0; i < kinds; i++)
+            {
+                _dropRules[i] = _dropRegistry.CreateRule(_dropRegistry.Definitions[i]);
+                _dropEffects[i] = _dropRegistry.CreateEffect(_dropRegistry.Definitions[i]);
+            }
+
             SetPlayArea(width, height);
             Restart();
         }
@@ -69,6 +93,14 @@ namespace Game.Core
         public int Score { get; private set; }
         public int Lives { get; private set; }
         public bool IsGameOver { get; private set; }
+
+        /// <summary>Lives can be gained up to this many (<see cref="GameConfig.MaxLives"/>).</summary>
+        public int MaxLives => Config.MaxLives;
+
+        /// <summary>Drops warned about or falling.</summary>
+        public IReadOnlyList<Drop> Drops => _drops;
+
+        public DropRegistry DropTypes => _dropRegistry;
         public float ElapsedTime { get; private set; }
 
         /// <summary>Current level, starting at 1 and raised only by popped bubbles. No maximum.</summary>
@@ -166,6 +198,7 @@ namespace Game.Core
             _removalsPending = false;
             _hasLastTap = false;
             ResetBoss();
+            _drops.Clear();
             TargetTimeScale = 1f;
             _timeScaleLeft = 0f;
             Score = 0;
@@ -175,6 +208,8 @@ namespace Game.Core
             Level = 1;
             PopsThisRun = 0;
             _spawnTimer = 0f; // first target appears on the first tick
+            foreach (var rule in _dropRules) rule.Reset(this);
+            Array.Clear(_dropDue, 0, _dropDue.Length);
             Publish(GameEventKind.RunStarted);
         }
 
@@ -209,6 +244,7 @@ namespace Game.Core
             UpdateAnnouncements(deltaTime);
             FlushRemovals();
             if (IsGameOver) return;
+            UpdateDrops(deltaTime, targetDelta);
             UpdateBoss(deltaTime);
 
             _spawnTimer -= deltaTime;
@@ -231,6 +267,15 @@ namespace Game.Core
             _hasLastTap = true;
             _lastTapX = x;
             _lastTapY = y;
+
+            // Drops first: small, fast and rare, so a tap on one is meant for it. Newest on top.
+            for (int i = _drops.Count - 1; i >= 0; i--)
+            {
+                var drop = _drops[i];
+                if (drop.State != DropState.Falling || !drop.Contains(x, y)) continue;
+                CollectDrop(i);
+                return true;
+            }
 
             // Newest targets are drawn on top, so test them first.
             for (int i = _targets.Count - 1; i >= 0; i--)
@@ -339,12 +384,13 @@ namespace Game.Core
             _announceTimers.Clear();
             _removalsPending = false;
             ResetBoss();
+            _drops.Clear();
             GameOver?.Invoke();
             Publish(GameEventKind.GameOver);
         }
 
-        void Publish(GameEventKind kind, Target target = null, int value = 0, EvilCue cue = EvilCue.None, string tag = null) =>
-            Event?.Invoke(new GameEvent(kind, ElapsedTime, target, value, cue, tag));
+        void Publish(GameEventKind kind, Target target = null, int value = 0, EvilCue cue = EvilCue.None, string tag = null, Drop drop = null) =>
+            Event?.Invoke(new GameEvent(kind, ElapsedTime, target, value, cue, tag, drop));
 
         // ---- Evil bubbles ---------------------------------------------------------------------------------------
 
@@ -504,6 +550,86 @@ namespace Game.Core
             return target;
         }
 
+        // ---- Drops ----------------------------------------------------------------------------------------------
+
+        /// <summary>Starts a drop of this kind now (its warning first), ignoring its rule. For debugging and tests.</summary>
+        public void ForceDrop(string kindId)
+        {
+            if (IsGameOver) return;
+            var definition = _dropRegistry.Get(kindId);
+            StartDrop(_dropRegistry.IndexOf(definition));
+        }
+
+        void UpdateDrops(float deltaTime, float targetDelta)
+        {
+            for (int i = _drops.Count - 1; i >= 0; i--)
+            {
+                var drop = _drops[i];
+                if (drop.State == DropState.Warning)
+                {
+                    drop.WarningLeft -= deltaTime;
+                    if (drop.WarningLeft > 0f) continue;
+                    drop.WarningLeft = 0f;
+                    drop.State = DropState.Falling;
+                    Publish(GameEventKind.DropSpawned, tag: drop.Definition.Id, drop: drop);
+                    continue;
+                }
+
+                drop.Y -= drop.Definition.FallSpeed * Height * targetDelta;
+                if (drop.Y >= -drop.Radius) continue;
+
+                _drops.RemoveAt(i);
+                Publish(GameEventKind.DropMissed, tag: drop.Definition.Id, drop: drop);
+            }
+
+            if (!Config.Drops.Enabled) return;
+            for (int k = 0; k < _dropRules.Length; k++)
+            {
+                // The rule keeps its pace even while a drop of its kind is on screen; a due drop then waits for it
+                // (at most one per kind), so the average spacing stays what the rule says.
+                if (_dropRules[k].Update(this, deltaTime)) _dropDue[k] = true;
+                if (!_dropDue[k] || HasDropOfKind(k)) continue;
+                _dropDue[k] = false;
+                StartDrop(k);
+            }
+        }
+
+        bool HasDropOfKind(int kind)
+        {
+            for (int i = 0; i < _drops.Count; i++)
+                if (_drops[i].KindIndex == kind) return true;
+            return false;
+        }
+
+        void StartDrop(int kind)
+        {
+            var definition = _dropRegistry.Definitions[kind];
+            var settings = Config.Drops;
+            float r = Config.TargetRadius * definition.Size;
+            float hitRadius = Math.Max(r * settings.HitRadiusFactor, Config.TargetRadius * settings.MinHitRadiusFraction);
+            float x = Width <= 2f * r ? Width * 0.5f : r + (Width - 2f * r) * _dropRandom.NextFloat();
+            var drop = new Drop(_nextDropId++, definition, kind, x, Math.Max(r, Height - r), r, hitRadius)
+            {
+                State = DropState.Warning,
+                WarningLeft = definition.WarningSeconds,
+            };
+
+            _drops.Add(drop);
+            Publish(GameEventKind.DropIncoming, tag: definition.Id, drop: drop);
+            if (definition.WarningSeconds > 0f) return;
+
+            drop.State = DropState.Falling;
+            Publish(GameEventKind.DropSpawned, tag: definition.Id, drop: drop);
+        }
+
+        void CollectDrop(int index)
+        {
+            var drop = _drops[index];
+            _drops.RemoveAt(index);
+            Publish(GameEventKind.DropCollected, tag: drop.Definition.Id, drop: drop);
+            _dropEffects[drop.KindIndex].Apply(this, drop);
+        }
+
         // ---- Boss sequence --------------------------------------------------------------------------------------
 
         void QueueBoss(EvilBubbleDefinition boss)
@@ -605,6 +731,19 @@ namespace Game.Core
             if (target == _bossTarget) EndBossFight(true);
 
             if (target.IsEvil && target.Evil.OnPop.Length > 0) _popQueue.Enqueue(target);
+        }
+
+        // ---- IDropContext (what drop rules and effects may do) ----------------------------------------------------
+
+        IRandom IDropContext.Random => _dropRandom;
+
+        void IDropContext.GainLife(int count)
+        {
+            for (int i = 0; i < count && !IsGameOver && Lives < Config.MaxLives; i++)
+            {
+                Lives++;
+                Publish(GameEventKind.LifeGained, value: Lives);
+            }
         }
 
         // ---- IEvilContext (what evil behaviors may do) ----------------------------------------------------------

@@ -6,8 +6,10 @@ namespace Game.Runtime.UI
 {
     /// <summary>
     /// Remaining lives as a row of slowly swaying hearts. When a life is lost its heart pulses, cracks in two, and
-    /// the halves tumble apart with a few shards and fade away. Driven with scaled time, so it freezes while paused.
-    /// Slots are created once (when more lives than ever before are shown); nothing is allocated per frame.
+    /// the halves tumble apart with a few shards and fade away. A life gained during a run pops a new heart in with a
+    /// golden flash while the others slide aside; the row shrinks to fit its container. Driven with scaled time, so it
+    /// freezes while paused. Slots are created once (when more lives than ever before are shown); nothing is
+    /// allocated per frame.
     /// </summary>
     public sealed class LivesHearts
     {
@@ -21,9 +23,12 @@ namespace Game.Runtime.UI
         const float Gravity = 900f;       // reference pixels / s²
         const int ShardsPerHeart = 5;
         const float ShardSize = 12f;
+        const float GainTime = 0.45f;     // pop-in of a gained heart
+        const float SlideSharpness = 12f; // how quickly hearts slide to new places (1/s)
 
         static readonly Color HeartColor = new Color(1f, 0.25f, 0.33f);
         static readonly Color FlashColor = new Color(1f, 0.88f, 0.9f);
+        static readonly Color GainColor = new Color(1f, 0.85f, 0.3f);
 
         sealed class Slot
         {
@@ -33,6 +38,8 @@ namespace Game.Runtime.UI
             public readonly Vector2[] ShardVelocity = new Vector2[ShardsPerHeart];
             public bool Alive;
             public float BreakAge = -1f; // >= 0 while the break animation runs
+            public float GainAge = GainTime; // < GainTime while popping in; negative while waiting for a flying heart
+            public float X;
             public float SplitAngle;
         }
 
@@ -40,6 +47,7 @@ namespace Game.Runtime.UI
         readonly List<Slot> _slots = new List<Slot>();
         readonly Sprite _heart, _leftHalf, _rightHalf, _dot, _glow;
         int _shown = -1;
+        int _layoutCount; // slots laid out in the row: the most lives shown since the last reset
         float _time;
 
         public LivesHearts(RectTransform container)
@@ -52,35 +60,128 @@ namespace Game.Runtime.UI
             _glow = ProceduralSprites.CreateGlow(32);
         }
 
-        /// <summary>Shows <paramref name="lives"/> hearts. Fewer than before breaks the lost ones; more (a new run) resets the row.</summary>
+        /// <summary>A new run: shows <paramref name="lives"/> whole hearts at once, without animation.</summary>
+        public void Reset(int lives)
+        {
+            lives = Mathf.Max(0, lives);
+            EnsureSlots(lives);
+            for (int i = 0; i < _slots.Count; i++) ResetSlot(_slots[i], i < lives);
+            _layoutCount = lives;
+            _shown = lives;
+            SnapLayout();
+        }
+
+        /// <summary>
+        /// Shows <paramref name="lives"/> hearts during a run. Fewer than before breaks the lost ones; more pops the
+        /// new ones in. The first call ever resets the row instead.
+        /// </summary>
         public void Set(int lives)
         {
             lives = Mathf.Max(0, lives);
             if (lives == _shown) return;
 
-            if (_shown < 0 || lives > _shown)
-            {
-                EnsureSlots(lives);
-                for (int i = 0; i < _slots.Count; i++) ResetSlot(_slots[i], i < lives);
-            }
+            if (_shown < 0) Reset(lives);
+            else if (lives > _shown) Gain(lives, 0f);
             else
             {
                 for (int i = lives; i < _shown && i < _slots.Count; i++) StartBreak(_slots[i]);
+                _shown = lives;
+            }
+        }
+
+        /// <summary>
+        /// Grows the row to <paramref name="lives"/>. The new hearts pop in after <paramref name="delay"/> seconds
+        /// (time for a heart to fly in). Returns the last new heart, the place a flying heart should aim for.
+        /// </summary>
+        public RectTransform Gain(int lives, float delay)
+        {
+            lives = Mathf.Max(0, lives);
+            if (lives <= _shown || lives == 0) return lives > 0 && lives <= _slots.Count ? _slots[lives - 1].Root : null;
+
+            EnsureSlots(lives);
+            int grownFrom = _layoutCount;
+            _layoutCount = Mathf.Max(_layoutCount, lives);
+            float spacing = CurrentSpacing();
+            for (int i = Mathf.Max(0, _shown); i < lives; i++)
+            {
+                var slot = _slots[i];
+                ResetSlot(slot, true);
+                slot.GainAge = -delay;
+                slot.Whole.enabled = false;
+                if (i >= grownFrom) slot.X = TargetX(i, spacing); // a brand-new place: appear there, don't slide in
             }
 
             _shown = lives;
+            return _slots[lives - 1].Root;
         }
 
         public void Update(float dt)
         {
             _time += dt;
+            float spacing = CurrentSpacing();
+            float scale = spacing / Spacing;
+            float slide = 1f - Mathf.Exp(-SlideSharpness * dt);
             for (int i = 0; i < _slots.Count; i++)
             {
                 var slot = _slots[i];
+                if (i < _layoutCount)
+                {
+                    slot.X = Mathf.Lerp(slot.X, TargetX(i, spacing), slide);
+                    slot.Root.anchoredPosition = new Vector2(slot.X, 0f);
+                    slot.Root.localScale = Vector3.one * scale;
+                }
                 if (slot.Alive || slot.BreakAge >= 0f)
                     slot.Whole.rectTransform.localRotation = Quaternion.Euler(0f, 0f, SwayAngle(i));
+                if (slot.Alive && slot.GainAge < GainTime) AnimateGain(slot, dt);
                 if (slot.BreakAge >= 0f) AnimateBreak(slot, dt);
             }
+        }
+
+        /// <summary>Spacing that fits the laid-out hearts into the container, never wider than the default.</summary>
+        float CurrentSpacing()
+        {
+            float width = _container.rect.width;
+            return _layoutCount > 0 && width > 0f ? Mathf.Min(Spacing, width / _layoutCount) : Spacing;
+        }
+
+        float TargetX(int index, float spacing) => (index - (_layoutCount - 1) * 0.5f) * spacing;
+
+        void SnapLayout()
+        {
+            float spacing = CurrentSpacing();
+            for (int i = 0; i < _slots.Count; i++)
+            {
+                var slot = _slots[i];
+                slot.X = TargetX(i, spacing);
+                slot.Root.anchoredPosition = new Vector2(slot.X, 0f);
+                slot.Root.localScale = Vector3.one * (spacing / Spacing);
+            }
+        }
+
+        /// <summary>Waits for the flying heart, then pops in: scale 0 → 1.2 → 1, golden at first.</summary>
+        static void AnimateGain(Slot slot, float dt)
+        {
+            slot.GainAge += dt;
+            float age = slot.GainAge;
+            var whole = slot.Whole.rectTransform;
+            if (age < 0f)
+            {
+                slot.Whole.enabled = false;
+                return;
+            }
+
+            slot.Whole.enabled = true;
+            if (age >= GainTime)
+            {
+                whole.localScale = Vector3.one;
+                slot.Whole.color = HeartColor;
+                return;
+            }
+
+            float k = age / GainTime;
+            float pop = k < 0.55f ? Mathf.SmoothStep(0f, 1.2f, k / 0.55f) : Mathf.Lerp(1.2f, 1f, (k - 0.55f) / 0.45f);
+            whole.localScale = Vector3.one * pop;
+            slot.Whole.color = Color.Lerp(GainColor, HeartColor, k * k);
         }
 
         float SwayAngle(int index) =>
@@ -88,11 +189,7 @@ namespace Game.Runtime.UI
 
         void EnsureSlots(int count)
         {
-            if (_slots.Count >= count) return;
             while (_slots.Count < count) _slots.Add(CreateSlot(_slots.Count));
-
-            for (int i = 0; i < _slots.Count; i++)
-                _slots[i].Root.anchoredPosition = new Vector2((i - (_slots.Count - 1) * 0.5f) * Spacing, 0f);
         }
 
         Slot CreateSlot(int index)
@@ -129,6 +226,7 @@ namespace Game.Runtime.UI
         {
             slot.Alive = alive;
             slot.BreakAge = -1f;
+            slot.GainAge = GainTime;
             slot.Whole.enabled = alive;
             slot.Whole.color = HeartColor;
             slot.Whole.rectTransform.localScale = Vector3.one;

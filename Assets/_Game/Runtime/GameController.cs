@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Game.Core;
 using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
+using Game.Runtime.Drops;
 using Game.Runtime.Evil;
 using Game.Runtime.Platform;
 using Game.Runtime.Rendering;
@@ -60,6 +61,7 @@ namespace Game.Runtime
         AccoladePresenter _accoladePresenter;
         AccoladeAudio _accoladeAudio;
         EvilPresenter _evil;
+        DropPresenter _drops;
         int _previewRank;
         FrostedGlass _glass;
         UiRoot _ui;
@@ -93,7 +95,8 @@ namespace Game.Runtime
             _highScores = new HighScoreService(store);
 
             int seed = randomSeed != 0 ? randomSeed : Environment.TickCount;
-            _game = new TapPopGame(new GameConfig(), new SystemRandom(seed), 1f, 1f);
+            // Drops draw from their own stream, so they never change the bubble sequence (time-seeded like it).
+            _game = new TapPopGame(new GameConfig(), new SystemRandom(seed), 1f, 1f, new SystemRandom(unchecked(seed * 31 + 17)));
             _game.TargetSpawned += OnTargetSpawned;
             _game.TargetPopped += OnTargetPopped;
             _game.TargetExpired += OnTargetExpired;
@@ -114,6 +117,7 @@ namespace Game.Runtime
 
             _ui = new UiRoot(transform);
             _evil = new EvilPresenter(_game, transform, _renderAssets, _cameraRig, _effects, _backdrop, _ui, _haptics, store, gameObject);
+            _drops = new DropPresenter(_game, transform, _cameraRig, _effects, _ui, _sfx, _haptics);
             _ui.Hud.PauseClicked += PauseRun;
             _ui.Pause.ResumeClicked += ResumeRun;
             _ui.Pause.MainMenuClicked += ShowMainMenu;
@@ -170,6 +174,7 @@ namespace Game.Runtime
             if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
             if (_settings != null) _settings.Changed -= ApplySettings;
             _evil?.Dispose();
+            _drops?.Dispose();
             SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
             _renderAssets?.Dispose();
             _sfx?.Dispose();
@@ -192,6 +197,7 @@ namespace Game.Runtime
                     if (PointerInput.DebugNextAccoladePressedThisFrame()) PreviewNextAccolade();
                     int evilKey = PointerInput.DebugEvilKeyPressedThisFrame();
                     if (evilKey >= 0) _evil.ForceSpawn(evilKey);
+                    if (PointerInput.DebugHealthDropPressedThisFrame()) _drops.ForceHealthDrop();
                     break;
 
                 case Phase.GameOver:
@@ -202,6 +208,7 @@ namespace Game.Runtime
 
             _views.Sync(_game.Targets, _areaOrigin, Time.time);
             _evil.Update(_areaOrigin, Time.time, dt);
+            _drops.Update(_areaOrigin, dt);
             _effects.Update(dt);
             _backdrop.Update(Time.time, dt);
             _cameraRig.Update(dt);
@@ -232,6 +239,7 @@ namespace Game.Runtime
             _ui.Popups.Clear();
             _accoladePresenter.Clear();
             _evil.Clear();
+            _drops.Clear();
             _ui.HideAll();
             _ui.MainMenu.Show(_highScores.Best);
         }
@@ -288,8 +296,10 @@ namespace Game.Runtime
             _game.Restart();
             _accoladePresenter.Clear();
             _evil.Clear();
+            _drops.Clear();
             _views.LookAt(new Vector3(_areaOrigin.x + _areaSize.x * 0.5f, _areaOrigin.y + _areaSize.y * 0.5f, 0f));
             _ui.HideAll();
+            _ui.Hud.ResetLives(_game.Lives);
             _ui.Hud.Show();
         }
 
