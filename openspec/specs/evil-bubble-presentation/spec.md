@@ -53,12 +53,18 @@ seconds without blocking taps. It SHALL NOT appear again for that type on that d
 - **WHEN** the first Imp appears on a fresh install
 - **THEN** a banner shows "Imp" and its hint, and later Imps show no banner
 
-### Requirement: Lucifer warning
-Lucifer's 2-second announcement SHALL show "Something wicked this way comes…" with a red flash and a deep laugh.
+### Requirement: Boss warning
+During a boss warning, a big fiery "BOSS" text with the boss's name under it SHALL show in the middle of the screen
+for the whole warning, with a red flash, a light screen shake and the boss's laugh. It SHALL NOT block taps and SHALL
+freeze with the game on the pause screen.
 
-#### Scenario: Announcement
-- **WHEN** a Lucifer is about to appear
-- **THEN** the warning text shows for 2 seconds before it arrives
+#### Scenario: Lucifer incoming
+- **WHEN** the screen clears while a Lucifer is waiting
+- **THEN** "BOSS" and "Lucifer" show for 2 seconds with a red flash, and then Lucifer appears
+
+#### Scenario: Intro still shown
+- **WHEN** a boss type appears for the first time on a device
+- **THEN** its one-time intro banner shows after the boss warning, when the boss appears
 
 ### Requirement: Evil sounds
 Evil bubbles SHALL make their own sounds: Imp giggle on each direction change, Wraith whisper when it fades, Lucifer
@@ -71,9 +77,10 @@ split sounds. Sounds SHALL follow the volume and sound settings.
 
 ### Requirement: Debug force-spawn
 In development builds, the number keys 1 to 6 SHALL spawn an Imp, Wraith, Hydra, Hellbomb, Watcher Eye or Lucifer
-immediately during a run, ignoring unlock levels, the evil share and the on-screen limits. Release builds SHALL NOT
-react to these keys.
+during a run, ignoring unlock levels, the evil share and the on-screen limits. A boss forced this way SHALL skip the
+wait for an empty screen: its boss warning SHALL start at once, and the fight SHALL then follow the normal boss rules.
+Release builds SHALL NOT react to these keys.
 
 #### Scenario: Test Lucifer
 - **WHEN** a developer presses 6 during a run in a development build
-- **THEN** a Lucifer is announced and appears
+- **THEN** the boss warning for Lucifer starts at once and Lucifer appears 2 seconds later
