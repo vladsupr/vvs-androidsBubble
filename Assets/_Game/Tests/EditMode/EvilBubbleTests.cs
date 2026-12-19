@@ -26,33 +26,33 @@ namespace Game.Tests
         /// none can catch a tap meant for an evil one); with it, one spawns on the first tick and then (with
         /// <paramref name="slowSpawns"/>) practically never again.
         /// </summary>
-        static TapPopGame CreateGame(IRandom random = null, Action<GameConfig> configure = null, bool slowSpawns = true, bool normals = false)
+        static VSTapGame CreateGame(IRandom random = null, Action<GameConfig> configure = null, bool slowSpawns = true, bool normals = false)
         {
             var config = new GameConfig { TargetLifetime = 100000f };
             if (slowSpawns) config.SpawnPace = new[] { new SpawnPaceCheckpoint(1, 0.001f) };
             if (!normals) config.MaxTargets = 0;
             configure?.Invoke(config);
-            return new TapPopGame(config, random ?? new SystemRandom(1234), AreaWidth, AreaHeight);
+            return new VSTapGame(config, random ?? new SystemRandom(1234), AreaWidth, AreaHeight);
         }
 
-        static IEvilContext Context(TapPopGame game) => game;
+        static IEvilContext Context(VSTapGame game) => game;
 
-        static Target Spawn(TapPopGame game, string id, float x, float y) => Context(game).SpawnEvil(id, x, y);
+        static Target Spawn(VSTapGame game, string id, float x, float y) => Context(game).SpawnEvil(id, x, y);
 
-        static IEnumerable<Target> Of(TapPopGame game, string id) =>
+        static IEnumerable<Target> Of(VSTapGame game, string id) =>
             game.Targets.Where(t => t.IsEvil && t.Evil.Definition.Id == id);
 
-        static IEnumerable<Target> Normals(TapPopGame game) => game.Targets.Where(t => !t.IsEvil);
+        static IEnumerable<Target> Normals(VSTapGame game) => game.Targets.Where(t => !t.IsEvil);
 
-        static void Tap(TapPopGame game, Target target) => game.TryTap(target.X, target.Y);
+        static void Tap(VSTapGame game, Target target) => game.TryTap(target.X, target.Y);
 
-        static void Run(TapPopGame game, float seconds, float step = 0.02f)
+        static void Run(VSTapGame game, float seconds, float step = 0.02f)
         {
             for (float t = 0f; t < seconds - 1e-6f; t += step) game.Tick(Math.Min(step, seconds - t));
         }
 
         /// <summary>Pops the first normal bubble (spawned on the first tick) to bank 10 points.</summary>
-        static void BankFirstNormalPop(TapPopGame game)
+        static void BankFirstNormalPop(VSTapGame game)
         {
             game.Tick(0.01f);
             var normal = Normals(game).Single();
@@ -130,7 +130,7 @@ namespace Game.Tests
         // ---- Movement behaviors --------------------------------------------------------------------
 
         /// <summary>A game with one extra long-lived 'gremlin' type (no normal bubbles), radius 0.63.</summary>
-        static TapPopGame GameWithGremlin(IRandom random, float baseSpeed, params BehaviorSpec[] behaviors) =>
+        static VSTapGame GameWithGremlin(IRandom random, float baseSpeed, params BehaviorSpec[] behaviors) =>
             CreateGame(random, c =>
             {
                 var gremlin = WithType(behaviors).Types[0];
@@ -306,7 +306,7 @@ namespace Game.Tests
         {
             var config = new GameConfig();
             configure(config);
-            var game = new TapPopGame(config, new SystemRandom(7), AreaWidth, AreaHeight);
+            var game = new VSTapGame(config, new SystemRandom(7), AreaWidth, AreaHeight);
             var log = new List<string>();
             game.TargetSpawned += t => log.Add($"{(t.IsEvil ? t.Evil.Definition.Id : "normal")}@{t.X:0.000},{t.Y:0.000}");
 
@@ -778,7 +778,7 @@ namespace Game.Tests
         /// A game where every regular spawn picks <paramref name="bossId"/> (unlocked from level 1) whenever bosses are
         /// allowed, and a normal bubble otherwise; 5 spawns per second, normal bubbles never expire.
         /// </summary>
-        static TapPopGame BossGame(string bossId = EvilBubbleDefaults.Hellbomb) => CreateGame(slowSpawns: false, normals: true, configure: c =>
+        static VSTapGame BossGame(string bossId = EvilBubbleDefaults.Hellbomb) => CreateGame(slowSpawns: false, normals: true, configure: c =>
         {
             c.SpawnPace = new[] { new SpawnPaceCheckpoint(1, 5f) };
             c.Evil.Share = 1f;

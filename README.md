@@ -1,7 +1,7 @@
-# Tap Pop: Unity cross-platform mobile starter (Android + iOS)
+# VS Tap: Unity cross-platform mobile starter (Android + iOS)
 
 A minimal Unity project in which almost all code is shared between Android and iOS. The sample game
-is "Tap Pop": circles appear and shrink, and you tap them before they vanish. A circle you miss costs
+is "VS Tap": circles appear and shrink, and you tap them before they vanish. A circle you miss costs
 a life. Popped circles raise your level, and each level makes circles appear a little faster. The
 project ships with no art assets. Everything is generated in code.
 
@@ -93,7 +93,7 @@ A normal pop is worth 10 points.
 - **All numbers are in config.** The global spawn rules (share of spawns, speed unit, levels between new types,
   spawn zones, and an on/off switch) are in `GameConfig.Evil`. With `Enabled = false` the game plays exactly as it
   did without evil bubbles.
-- **Presentation follows events.** The rules publish `TapPopGame.Event`, and
+- **Presentation follows events.** The rules publish `VSTapGame.Event`, and
   [`EvilPresenter`](Assets/_Game/Runtime/Evil/EvilPresenter.cs) turns those events into visuals and sounds.
   Placeholder art and sounds are generated in code, chosen by each type's `VisualKey` and `AudioKey`. A clip at
   `Resources/Audio/Evil/<AudioKey>/<sound>` (e.g. `Audio/Evil/evil.lucifer/laugh`) replaces the matching

@@ -17,7 +17,7 @@ namespace Game.Core
 
         GameOver,
 
-        /// <summary>Popped bubbles raised the level; read the new value from <see cref="TapPopGame.Level"/>.</summary>
+        /// <summary>Popped bubbles raised the level; read the new value from <see cref="VSTapGame.Level"/>.</summary>
         LevelUp,
 
         /// <summary>An evil bubble was hit but survived; <see cref="GameEvent.Value"/> = HP left.</summary>
@@ -70,7 +70,7 @@ namespace Game.Core
     }
 
     /// <summary>
-    /// One gameplay happening, published on <see cref="TapPopGame.Event"/>. This single stream feeds systems
+    /// One gameplay happening, published on <see cref="VSTapGame.Event"/>. This single stream feeds systems
     /// that react to gameplay in general (such as accolade rules), so new events reach them without extra wiring.
     /// A value type with no allocations.
     /// </summary>

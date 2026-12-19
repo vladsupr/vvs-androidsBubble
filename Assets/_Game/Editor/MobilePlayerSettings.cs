@@ -10,9 +10,9 @@ namespace Game.Editor
     /// </summary>
     public static class MobilePlayerSettings
     {
-        public const string CompanyName = "MyStudio";
-        public const string ProductName = "Tap Pop";
-        public const string BundleId = "com.mystudio.tappop";
+        public const string CompanyName = "VladSupr";
+        public const string ProductName = "VS Tap";
+        public const string BundleId = "com.vladsupr.vstapgame";
         public const string Version = "0.1.0";
         public const int BuildNumber = 1;
 

@@ -5,7 +5,7 @@ Human-facing docs live in [README.md](README.md).
 
 ## Project
 
-**Tap Pop**: a small casual mobile game in **Unity 6000.7.0f1** (Built-in Render Pipeline) for **Android and iOS**.
+**VS Tap**: a small casual mobile game in **Unity 6000.7.0f1** (Built-in Render Pipeline) for **Android and iOS**.
 The overriding goal is *maximum shared code*: both platforms run the same C#. Platform-specific code is
 the exception and must stay tiny and isolated.
 
@@ -57,7 +57,7 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
   hit testing, and set per-object colours with `MaterialPropertyBlock` rather than new materials.
 - **Mobile performance:** no per-frame allocations in `Update`, so pool objects (see `Effects`, `TargetViews`).
   No shadows, no post-processing stack.
-- **Gameplay events:** every gameplay happening must be published on `TapPopGame.Event` (`GameEvent` /
+- **Gameplay events:** every gameplay happening must be published on `VSTapGame.Event` (`GameEvent` /
   `GameEventKind`), even if a specific C# event also exists. When you add a new kind of happening, add a
   `GameEventKind` value and publish it. General listeners such as accolade rules then see it without extra wiring.
 - **Accolades (praise phrases):** new triggers are `IAccoladeRule` implementations registered in

@@ -12,7 +12,7 @@ namespace Game.Core
     /// Evil bubbles plug in through <see cref="IEvilContext"/> (implemented here), so their behaviors change score,
     /// lives and bubbles only through the same rules and events as everything else.
     /// </summary>
-    public sealed class TapPopGame : IEvilContext, IDropContext
+    public sealed class VSTapGame : IEvilContext, IDropContext
     {
         readonly Predicate<Target> _isRemoved = t => t.IsRemoved; // cached: no allocation per flush
 
@@ -42,7 +42,7 @@ namespace Game.Core
         int _nextDropId = 1;
 
         /// <param name="dropRandom">The drops' own random stream; null = seeded from <see cref="DropSettings.Seed"/>. Separate, so drops never change the bubbles' sequence.</param>
-        public TapPopGame(GameConfig config, IRandom random, float width, float height, IRandom dropRandom = null)
+        public VSTapGame(GameConfig config, IRandom random, float width, float height, IRandom dropRandom = null)
         {
             Config = config ?? throw new ArgumentNullException(nameof(config));
             _random = random ?? throw new ArgumentNullException(nameof(random));

@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Game.Runtime.Evil
 {
     /// <summary>
-    /// Everything the player sees and hears of the evil bubbles, driven only by <see cref="TapPopGame.Event"/>:
+    /// Everything the player sees and hears of the evil bubbles, driven only by <see cref="VSTapGame.Event"/>:
     /// views, popups, intros and warnings (including the "BOSS" warning), effects, shakes, sounds and the darker sky
     /// while Lucifer is around.
     /// The game rules never call into it.
@@ -35,7 +35,7 @@ namespace Game.Runtime.Evil
             EvilBubbleDefaults.Hellbomb, EvilBubbleDefaults.WatcherEye, EvilBubbleDefaults.Lucifer,
         };
 
-        readonly TapPopGame _game;
+        readonly VSTapGame _game;
         readonly Camera _camera;
         readonly CameraRig _cameraRig;
         readonly Effects _effects;
@@ -49,7 +49,7 @@ namespace Game.Runtime.Evil
         readonly EvilBubbleViews _views;
         Vector2 _origin;
 
-        public EvilPresenter(TapPopGame game, Transform parent, RenderAssets assets, CameraRig cameraRig, Effects effects,
+        public EvilPresenter(VSTapGame game, Transform parent, RenderAssets assets, CameraRig cameraRig, Effects effects,
             Backdrop backdrop, UiRoot ui, IHaptics haptics, IKeyValueStore store, GameObject audioHost)
         {
             _game = game;

@@ -59,7 +59,7 @@ namespace Game.Tests
         public void EventStream_PublishesEachHappeningInOrder()
         {
             var config = new GameConfig { StartLives = 1, TargetLifetime = 1f };
-            var game = new TapPopGame(config, new FixedRandom(), 10f, 10f);
+            var game = new VSTapGame(config, new FixedRandom(), 10f, 10f);
             var kinds = new List<GameEventKind>();
             game.Event += e => kinds.Add(e.Kind);
 
@@ -85,7 +85,7 @@ namespace Game.Tests
         [Test]
         public void EventStream_CarriesTargetAndPlayTime()
         {
-            var game = new TapPopGame(new GameConfig(), new FixedRandom(), 10f, 10f);
+            var game = new VSTapGame(new GameConfig(), new FixedRandom(), 10f, 10f);
             GameEvent last = default;
             game.Event += e => last = e;
 
@@ -291,7 +291,7 @@ namespace Game.Tests
         [Test]
         public void System_AttachedToAGameEarnsGoodAfterFivePops()
         {
-            var game = new TapPopGame(new GameConfig { TargetLifetime = 100000f }, new FixedRandom(), 10f, 10f);
+            var game = new VSTapGame(new GameConfig { TargetLifetime = 100000f }, new FixedRandom(), 10f, 10f);
             var system = AccoladeSystem.CreateDefault(game.Config);
             var earned = new List<string>();
             system.AccoladeEarned += t => earned.Add(t.Phrase);

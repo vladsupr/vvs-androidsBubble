@@ -17,7 +17,7 @@ namespace Game.Runtime
 {
     /// <summary>
     /// Thin Unity adapter: owns the screen flow (menu, high scores, playing, game over), feeds time and
-    /// input into <see cref="TapPopGame"/> and renders its state in 3D. Identical on Android and iOS;
+    /// input into <see cref="VSTapGame"/> and renders its state in 3D. Identical on Android and iOS;
     /// anything platform-specific lives behind interfaces in Platform/.
     /// </summary>
     [DisallowMultipleComponent]
@@ -47,7 +47,7 @@ namespace Game.Runtime
         readonly List<TargetVisual> _visuals = new List<TargetVisual>();
         readonly string[] _popWords = { "POP!", "BONK!", "SPLAT!", "BOOP!", "YOINK!", "KAPOW!", "BLAM!", "PLOP!", "SQUISH!" };
 
-        TapPopGame _game;
+        VSTapGame _game;
         HighScoreService _highScores;
         SettingsService _settings;
         IHaptics _haptics;
@@ -96,7 +96,7 @@ namespace Game.Runtime
 
             int seed = randomSeed != 0 ? randomSeed : Environment.TickCount;
             // Drops draw from their own stream, so they never change the bubble sequence (time-seeded like it).
-            _game = new TapPopGame(new GameConfig(), new SystemRandom(seed), 1f, 1f, new SystemRandom(unchecked(seed * 31 + 17)));
+            _game = new VSTapGame(new GameConfig(), new SystemRandom(seed), 1f, 1f, new SystemRandom(unchecked(seed * 31 + 17)));
             _game.TargetSpawned += OnTargetSpawned;
             _game.TargetPopped += OnTargetPopped;
             _game.TargetExpired += OnTargetExpired;
