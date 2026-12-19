@@ -11,7 +11,7 @@ namespace Game.Runtime.Drops
 {
     /// <summary>
     /// Shows drops (falling items such as the health drop) by reacting to the game's event stream, like
-    /// <see cref="Evil.EvilPresenter"/>: the views follow <see cref="TapPopGame.Drops"/>; a catch gives a gold burst,
+    /// <see cref="Evil.EvilPresenter"/>: the views follow <see cref="VSTapGame.Drops"/>; a catch gives a gold burst,
     /// a "+1" popup, a chime, a light tap of the haptics and, for a gained life, a heart flying into the HUD row.
     /// </summary>
     public sealed class DropPresenter : IDisposable
@@ -19,7 +19,7 @@ namespace Game.Runtime.Drops
         const float PopupScale = 0.8f;
         const int BurstEmbers = 16;
 
-        readonly TapPopGame _game;
+        readonly VSTapGame _game;
         readonly CameraRig _cameraRig;
         readonly Effects _effects;
         readonly ComicPopups _popups;
@@ -31,7 +31,7 @@ namespace Game.Runtime.Drops
         Vector2 _lastCatchScreen;
         bool _hasCatch;
 
-        public DropPresenter(TapPopGame game, Transform parent, CameraRig cameraRig, Effects effects, UiRoot ui,
+        public DropPresenter(VSTapGame game, Transform parent, CameraRig cameraRig, Effects effects, UiRoot ui,
             ProceduralSfx sfx, IHaptics haptics)
         {
             _game = game;

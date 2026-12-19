@@ -3,7 +3,7 @@ using Game.Core.Evil;
 
 namespace Game.Core.Drops
 {
-    /// <summary>What drop rules and effects may read and do. Implemented by <see cref="TapPopGame"/>.</summary>
+    /// <summary>What drop rules and effects may read and do. Implemented by <see cref="VSTapGame"/>.</summary>
     public interface IDropContext
     {
         int Lives { get; }

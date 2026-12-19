@@ -9,7 +9,7 @@ namespace Game.Runtime.UI
 
         public MainMenuScreen(Transform parent) : base(parent, "Main Menu")
         {
-            UiFactory.CreateText(Root, "Title", "TAP POP", 160, TextAnchor.MiddleCenter,
+            UiFactory.CreateText(Root, "Title", "VS TAP", 160, TextAnchor.MiddleCenter,
                 new Vector2(0f, 0.68f), new Vector2(1f, 0.82f));
             UiFactory.CreateText(Root, "Subtitle", "Tap the circles before they vanish", 44, TextAnchor.MiddleCenter,
                 new Vector2(0.05f, 0.62f), new Vector2(0.95f, 0.68f), UiTheme.MutedText);

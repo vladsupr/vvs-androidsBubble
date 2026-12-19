@@ -25,23 +25,23 @@ namespace Game.Tests
         /// at all. The drop random defaults to 0.5: every threshold is exactly 1 (a drop exactly every mean seconds) and
         /// every drop falls in the middle column.
         /// </summary>
-        static TapPopGame CreateGame(int lives = 3, IRandom dropRandom = null, bool bubbles = false, Action<GameConfig> configure = null)
+        static VSTapGame CreateGame(int lives = 3, IRandom dropRandom = null, bool bubbles = false, Action<GameConfig> configure = null)
         {
             var config = new GameConfig { StartLives = lives, TargetLifetime = 100000f };
             config.Evil.Enabled = false;
             if (!bubbles) config.MaxTargets = 0;
             configure?.Invoke(config);
-            return new TapPopGame(config, new FixedRandom(0.5f), AreaWidth, AreaHeight, dropRandom ?? new FixedRandom(0.5f));
+            return new VSTapGame(config, new FixedRandom(0.5f), AreaWidth, AreaHeight, dropRandom ?? new FixedRandom(0.5f));
         }
 
-        static IDropContext Context(TapPopGame game) => game;
+        static IDropContext Context(VSTapGame game) => game;
 
-        static void Run(TapPopGame game, float seconds, float step = 0.02f)
+        static void Run(VSTapGame game, float seconds, float step = 0.02f)
         {
             for (float t = 0f; t < seconds - 1e-6f; t += step) game.Tick(Math.Min(step, seconds - t));
         }
 
-        static List<GameEvent> Record(TapPopGame game)
+        static List<GameEvent> Record(VSTapGame game)
         {
             var events = new List<GameEvent>();
             game.Event += events.Add;

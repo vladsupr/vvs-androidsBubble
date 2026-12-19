@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Game.Runtime.Evil
 {
     /// <summary>
-    /// Pooled views for the evil bubbles in <see cref="TapPopGame.Targets"/> (normal ones are drawn by
+    /// Pooled views for the evil bubbles in <see cref="VSTapGame.Targets"/> (normal ones are drawn by
     /// <see cref="TargetViews"/>). Each view is a dark, lit sphere with a dark outline and a glowing aura behind it, its
     /// type's face in front, and state on top: cracks, a countdown, a fading Wraith, a Watcher pupil that follows your
     /// finger, a red flash before Lucifer dashes. Faces are unlit sprites, so glowing eyes stay bright.

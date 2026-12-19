@@ -12,7 +12,7 @@ namespace Game.Runtime.Rendering
     }
 
     /// <summary>
-    /// Pooled 3D "creatures" mirroring <see cref="TapPopGame.Targets"/>: a lit sphere with googly eyes
+    /// Pooled 3D "creatures" mirroring <see cref="VSTapGame.Targets"/>: a lit sphere with googly eyes
     /// that follow the last tap, a bouncy spawn, idle wobble, and panic shaking before expiring.
     /// Evil bubbles are skipped: <see cref="Game.Runtime.Evil.EvilBubbleViews"/> draws those.
     /// </summary>

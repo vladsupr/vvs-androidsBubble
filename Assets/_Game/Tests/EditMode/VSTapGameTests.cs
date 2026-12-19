@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace Game.Tests
 {
-    public class TapPopGameTests
+    public class VSTapGameTests
     {
         sealed class FixedRandom : IRandom
         {
@@ -26,8 +26,8 @@ namespace Game.Tests
         }
 
         // FixedRandom(0.5) in a 10x10 area => every target spawns at the centre (5, 5).
-        static TapPopGame CreateGame(GameConfig config = null) =>
-            new TapPopGame(config ?? new GameConfig(), new FixedRandom(0.5f), 10f, 10f);
+        static VSTapGame CreateGame(GameConfig config = null) =>
+            new VSTapGame(config ?? new GameConfig(), new FixedRandom(0.5f), 10f, 10f);
 
         [Test]
         public void FirstTick_SpawnsTargetInsidePlayArea()
@@ -122,7 +122,7 @@ namespace Game.Tests
         }
 
         /// <summary>Pops <paramref name="count"/> bubbles, waiting for each to spawn (all spawn at the centre).</summary>
-        static void PopBubbles(TapPopGame game, int count)
+        static void PopBubbles(VSTapGame game, int count)
         {
             for (int i = 0; i < count; i++)
             {
@@ -131,7 +131,7 @@ namespace Game.Tests
             }
         }
 
-        static TapPopGame GameAtLevel(int level)
+        static VSTapGame GameAtLevel(int level)
         {
             var game = CreateGame(LongLivedTargets());
             PopBubbles(game, game.PopsForLevel(level));

@@ -35,7 +35,7 @@ namespace Game.Core
 
         public bool IsEvil => Evil != null;
 
-        /// <summary>Already popped, destroyed or escaped this tick; dropped from <see cref="TapPopGame.Targets"/> before the tick ends.</summary>
+        /// <summary>Already popped, destroyed or escaped this tick; dropped from <see cref="VSTapGame.Targets"/> before the tick ends.</summary>
         public bool IsRemoved { get; internal set; }
 
         /// <summary>0 when spawned, 1 when about to expire.</summary>

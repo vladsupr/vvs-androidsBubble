@@ -125,9 +125,9 @@ namespace Game.Core
         }
 
         /// <summary>Subscribe to a game's event stream. Call <see cref="Detach"/> with the same game when done.</summary>
-        public void Attach(TapPopGame game) => game.Event += Observe;
+        public void Attach(VSTapGame game) => game.Event += Observe;
 
-        public void Detach(TapPopGame game) => game.Event -= Observe;
+        public void Detach(VSTapGame game) => game.Event -= Observe;
 
         public void Reset()
         {
