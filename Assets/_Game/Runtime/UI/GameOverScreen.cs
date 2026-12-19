@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,7 +31,7 @@ namespace Game.Runtime.UI
         /// <param name="rank">1-based leaderboard rank, or 0 if the score didn't make the table.</param>
         public void Show(int score, int rank)
         {
-            _score.text = score.ToString();
+            _score.text = ScoreFormat.Format(score);
             _rank.text = rank == 1 ? "NEW BEST!" : rank > 1 ? $"#{rank} on the leaderboard" : string.Empty;
             ShowRoot();
         }

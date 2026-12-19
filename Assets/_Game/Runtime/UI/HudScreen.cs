@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,10 @@ namespace Game.Runtime.UI
         /// <summary>Pause / resume icon size and corner margin, in reference pixels (shared with the pause overlay).</summary>
         public const float PauseIconSize = 104f;
         public const float PauseIconMargin = 44f;
+
+        /// <summary>Full sizes of the top band's text. They fit 5 digits or "999.9K" on 21:9 phones; longer text shrinks.</summary>
+        const int ScoreFontSize = 48;
+        const int BestFontSize = 40;
 
         /// <summary>A caught heart drop flies from the catch point into the row of hearts.</summary>
         const float FlyTime = 0.5f;
@@ -36,12 +41,12 @@ namespace Game.Runtime.UI
         public HudScreen(Transform parent) : base(parent, "HUD")
         {
             const float bottom = 1f - ReservedHeight;
-            _score = UiFactory.CreateText(Root, "Score", string.Empty, 64, TextAnchor.MiddleLeft,
+            _score = UiFactory.CreateText(Root, "Score", string.Empty, ScoreFontSize, TextAnchor.MiddleLeft,
                 new Vector2(0.17f, bottom), new Vector2(0.34f, 1f));
             // Wide enough for 5 hearts at full size on a 1080-wide screen; the row shrinks to fit anything narrower.
             _lives = new LivesHearts(UiFactory.CreateRect(Root, "Lives", new Vector2(0.34f, bottom), new Vector2(0.66f, 1f)));
             _level = new LevelDisplay(UiFactory.CreateRect(Root, "Level", new Vector2(0.2f, 0f), new Vector2(0.8f, LevelBandHeight)));
-            _best = UiFactory.CreateText(Root, "Best", string.Empty, 44, TextAnchor.MiddleRight,
+            _best = UiFactory.CreateText(Root, "Best", string.Empty, BestFontSize, TextAnchor.MiddleRight,
                 new Vector2(0.66f, bottom), new Vector2(0.95f, 1f));
 
             var flyRect = UiFactory.CreateRect(Root, "Flying Heart", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f));
@@ -87,10 +92,10 @@ namespace Game.Runtime.UI
         public void SetStats(int score, int level, int lives, int best)
         {
             // Only rebuild strings when values change (avoids per-frame GC on mobile).
-            if (score != _shownScore) { _shownScore = score; _score.text = score.ToString(); }
+            if (score != _shownScore) { _shownScore = score; UiFactory.SetSingleLine(_score, ScoreFormat.Format(score), ScoreFontSize); }
             _lives.Set(lives); // no-op unless the count changed
             _level.Set(level);  // no-op unless the level changed
-            if (best != _shownBest) { _shownBest = best; _best.text = "BEST " + best; }
+            if (best != _shownBest) { _shownBest = best; UiFactory.SetSingleLine(_best, "BEST " + ScoreFormat.Format(best), BestFontSize); }
         }
 
         /// <summary>Animates the hearts (sway, breaking) and the level number (breaking, punch-in). Pass scaled delta time so they freeze while paused.</summary>

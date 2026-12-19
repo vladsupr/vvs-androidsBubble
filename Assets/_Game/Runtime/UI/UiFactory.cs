@@ -86,6 +86,19 @@ namespace Game.Runtime.UI
             return text;
         }
 
+        /// <summary>Shows <paramref name="value"/> on one line: never wrapped, and smaller than <paramref name="fontSize"/> only if it would not fit.</summary>
+        public static void SetSingleLine(Text text, string value, int fontSize)
+        {
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.fontSize = fontSize;
+            text.text = value;
+
+            float available = text.rectTransform.rect.width;
+            float needed = text.preferredWidth;
+            if (available > 0f && needed > available)
+                text.fontSize = Mathf.Max(1, Mathf.FloorToInt(fontSize * available / needed));
+        }
+
         public static Button CreateButton(Transform parent, string label, Vector2 anchorMin, Vector2 anchorMax,
             Color color, Action onClick)
         {

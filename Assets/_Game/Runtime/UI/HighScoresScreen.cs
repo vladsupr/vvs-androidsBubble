@@ -53,7 +53,7 @@ namespace Game.Runtime.UI
 
                 _ranks[i].enabled = hasScores;
                 _scores[i].enabled = hasScores;
-                _scores[i].text = hasEntry ? scores[i].ToString() : "-";
+                _scores[i].text = hasEntry ? ScoreFormat.Format(scores[i]) : "-";
                 _ranks[i].color = color;
                 _scores[i].color = color;
             }
