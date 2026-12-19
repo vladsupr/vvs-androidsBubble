@@ -81,6 +81,10 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single
   source of truth. Don't edit them by hand in `ProjectSettings.asset`.
+- **App icon:** the one exception to "no image files". Edit `Store/icon/render.mjs` and run it with Node (needs Chrome)
+  instead of editing the PNGs; `Editor/AppIcons.cs` assigns them.
+- **Release signing:** `Editor/AndroidSigning.cs` reads `android-signing.properties` (ignored by git, holds passwords).
+  Never commit or print its contents. Google Play steps are in [ReleasePlan.md](ReleasePlan.md).
 
 ## Spec-driven changes (OpenSpec)
 

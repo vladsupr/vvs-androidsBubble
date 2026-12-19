@@ -122,8 +122,11 @@ Change the app identity in `Assets/_Game/Editor/MobilePlayerSettings.cs`:
 - bundle id
 - version number
 
-For release builds, also set up an Android keystore in *Player Settings → Publishing Settings*.
-Keystore files are ignored by git.
+Release bundles (`android-aab` without `-Development`) are signed with your upload key. Create it once with
+`./create-keystore.ps1`. The key and its passwords are never committed. See [ReleasePlan.md](ReleasePlan.md) for
+everything else Google Play needs.
+
+The app icon is drawn by `node Store/icon/render.mjs` (needs Google Chrome).
 
 For CI, look at [GameCI](https://game.ci): it provides GitHub Actions for Unity builds for Android and iOS (iOS runs on a macOS runner).
 

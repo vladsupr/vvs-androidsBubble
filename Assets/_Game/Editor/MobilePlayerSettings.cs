@@ -52,6 +52,8 @@ namespace Game.Editor
             PlayerSettings.iOS.buildNumber = BuildNumber.ToString();
             PlayerSettings.iOS.targetOSVersionString = IosMinVersion;
 
+            AppIcons.Apply();
+
             AssetDatabase.SaveAssets();
             Debug.Log($"[Game] Applied mobile player settings ({BundleId} {Version} #{BuildNumber}).");
         }

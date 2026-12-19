@@ -20,8 +20,24 @@ namespace Game.Editor
         [MenuItem("Game/Build/Android APK (device testing)")]
         public static void BuildAndroidApk() => BuildAndroid(appBundle: false);
 
+        /// <summary>Release bundles are signed with the upload key (see <see cref="AndroidSigning"/>); development ones with the debug key.</summary>
         [MenuItem("Game/Build/Android AAB (Google Play)")]
-        public static void BuildAndroidAab() => BuildAndroid(appBundle: true);
+        public static void BuildAndroidAab()
+        {
+            if (IsDevelopmentBuild())
+            {
+                BuildAndroid(appBundle: true);
+                return;
+            }
+
+            if (!AndroidSigning.TryLoad(out var signing, out string error))
+            {
+                Fail(error);
+                return;
+            }
+
+            using (signing.Use()) BuildAndroid(appBundle: true);
+        }
 
         /// <summary>Produces an Xcode project. Building/signing the .ipa itself requires a Mac with Xcode.</summary>
         [MenuItem("Game/Build/iOS Xcode Project")]
@@ -52,7 +68,7 @@ namespace Game.Editor
                 EditorUserBuildSettings.SwitchActiveBuildTarget(group, target);
 
             var options = BuildOptions.None;
-            if (Environment.GetCommandLineArgs().Contains("-development") || EditorUserBuildSettings.development)
+            if (IsDevelopmentBuild())
                 options |= BuildOptions.Development;
 
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(locationPath)));
@@ -78,6 +94,9 @@ namespace Game.Editor
                 Fail($"{target} build {summary.result} with {summary.totalErrors} error(s).");
             }
         }
+
+        static bool IsDevelopmentBuild() =>
+            Environment.GetCommandLineArgs().Contains("-development") || EditorUserBuildSettings.development;
 
         static void Fail(string message)
         {

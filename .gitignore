@@ -43,6 +43,7 @@ crashlytics-build.properties
 *.keystore
 *.jks
 *.p12
+/android-signing.properties
 *.mobileprovision
 
 # OS
