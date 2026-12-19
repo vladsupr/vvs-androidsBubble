@@ -68,3 +68,15 @@ A gain at the maximum SHALL have no effect.
 #### Scenario: Already at the maximum
 - **WHEN** a life would be gained with 5 lives
 - **THEN** the player still has 5 lives
+
+### Requirement: Long scores are shown in thousands
+Wherever a score or best score is shown, up to 5 digits SHALL be written in full. Longer scores SHALL be shown in
+thousands with one decimal and a "K", rounded down. In the HUD the score and the best score SHALL each stay on one line.
+
+#### Scenario: Five digits
+- **WHEN** the score is 99999
+- **THEN** it is shown as "99999" on one line
+
+#### Scenario: Six digits or more
+- **WHEN** the score is 1000100
+- **THEN** it is shown as "1000.1K" on one line

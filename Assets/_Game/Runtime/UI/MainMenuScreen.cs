@@ -1,4 +1,5 @@
 using System;
+using Game.Core;
 using UnityEngine;
 
 namespace Game.Runtime.UI
@@ -31,7 +32,7 @@ namespace Game.Runtime.UI
 
         public void Show(int bestScore)
         {
-            _best.text = bestScore > 0 ? $"BEST  {bestScore}" : string.Empty;
+            _best.text = bestScore > 0 ? $"BEST  {ScoreFormat.Format(bestScore)}" : string.Empty;
             ShowRoot();
         }
     }
