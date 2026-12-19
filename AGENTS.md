@@ -91,6 +91,7 @@ behaviour change, use the OpenSpec workflow: propose (`/openspec-propose`), appl
 
 ## Git
 
+- Work directly on `main`: commit and push there. Create a branch or a pull request only when the user asks for one.
 - Never commit `Library/`, `Temp/`, `Logs/`, `UserSettings/`, build output, or signing files (keystores,
   provisioning profiles); `.gitignore` covers them.
 - Commit `.meta` files together with their assets.
