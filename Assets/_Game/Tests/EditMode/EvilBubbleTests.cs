@@ -968,5 +968,88 @@ namespace Game.Tests
             Assert.That(later.TryMarkShown(EvilBubbleDefaults.Imp), Is.False);
             Assert.That(later.WasShown(EvilBubbleDefaults.Hydra), Is.False);
         }
+
+        // ---- Boss variety --------------------------------------------------------------------------
+
+        static EvilBubbleSpawner DefaultSpawner() =>
+            new EvilBubbleSpawner(new EvilSettings(), EvilBubbleRegistry.CreateDefault(new EvilSettings()));
+
+        static EvilBubbleDefinition Vary(EvilBubbleSpawner spawner, string picked, int level, string[] met, string last,
+            IRandom random = null)
+        {
+            var registry = EvilBubbleRegistry.CreateDefault(new EvilSettings());
+            return spawner.VaryBoss(registry.Get(picked), level, new HashSet<string>(met), last, Array.Empty<Target>(),
+                Array.Empty<EvilBubbleDefinition>(), random ?? new SystemRandom(3));
+        }
+
+        [Test]
+        public void BossVariety_NewlyUnlockedBossIsMetFirst()
+        {
+            var boss = Vary(DefaultSpawner(), EvilBubbleDefaults.Hellbomb, 15, new[] { EvilBubbleDefaults.Hellbomb }, EvilBubbleDefaults.Hellbomb);
+            Assert.That(boss.Id, Is.EqualTo(EvilBubbleDefaults.WatcherEye));
+        }
+
+        [Test]
+        public void BossVariety_UnmetBossesComeNewestFirst()
+        {
+            var spawner = DefaultSpawner();
+            Assert.That(Vary(spawner, EvilBubbleDefaults.Hellbomb, 20, new string[0], null).Id, Is.EqualTo(EvilBubbleDefaults.Lucifer));
+            Assert.That(Vary(spawner, EvilBubbleDefaults.Hellbomb, 20, new[] { EvilBubbleDefaults.Lucifer }, EvilBubbleDefaults.Lucifer).Id,
+                Is.EqualTo(EvilBubbleDefaults.WatcherEye));
+            Assert.That(Vary(spawner, EvilBubbleDefaults.Hellbomb, 20, new[] { EvilBubbleDefaults.Lucifer, EvilBubbleDefaults.WatcherEye },
+                EvilBubbleDefaults.WatcherEye).Id, Is.EqualTo(EvilBubbleDefaults.Hellbomb));
+        }
+
+        [Test]
+        public void BossVariety_LockedBossesAreNotMetEarly()
+        {
+            var boss = Vary(DefaultSpawner(), EvilBubbleDefaults.Hellbomb, 14, new string[0], null);
+            Assert.That(boss.Id, Is.EqualTo(EvilBubbleDefaults.Hellbomb), "the Watcher Eye unlocks at 15");
+        }
+
+        [Test]
+        public void BossVariety_NoBossTwiceInARow()
+        {
+            var spawner = DefaultSpawner();
+            var all = new[] { EvilBubbleDefaults.Hellbomb, EvilBubbleDefaults.WatcherEye, EvilBubbleDefaults.Lucifer };
+            var random = new SystemRandom(11);
+            var seen = new HashSet<string>();
+            for (int i = 0; i < 200; i++)
+                seen.Add(Vary(spawner, EvilBubbleDefaults.Hellbomb, 25, all, EvilBubbleDefaults.Hellbomb, random).Id);
+
+            Assert.That(seen, Is.EquivalentTo(new[] { EvilBubbleDefaults.WatcherEye, EvilBubbleDefaults.Lucifer }));
+            Assert.That(Vary(spawner, EvilBubbleDefaults.Lucifer, 25, all, EvilBubbleDefaults.Hellbomb).Id, Is.EqualTo(EvilBubbleDefaults.Lucifer),
+                "a pick that isn't a repeat stays");
+        }
+
+        [Test]
+        public void BossVariety_OnlyBossRepeats()
+        {
+            var boss = Vary(DefaultSpawner(), EvilBubbleDefaults.Hellbomb, 12, new[] { EvilBubbleDefaults.Hellbomb }, EvilBubbleDefaults.Hellbomb);
+            Assert.That(boss.Id, Is.EqualTo(EvilBubbleDefaults.Hellbomb));
+        }
+
+        [Test]
+        public void BossVariety_RegularTypesPassThrough()
+        {
+            var boss = Vary(DefaultSpawner(), EvilBubbleDefaults.Imp, 25, new string[0], null);
+            Assert.That(boss.Id, Is.EqualTo(EvilBubbleDefaults.Imp));
+        }
+
+        [Test]
+        public void BossVariety_ForcedAndQueuedBossesCountAsMetUntilANewRun()
+        {
+            var game = CreateGame();
+            game.ForceSpawnEvil(EvilBubbleDefaults.WatcherEye);
+            Assert.That(game.BossesMet, Is.EquivalentTo(new[] { EvilBubbleDefaults.WatcherEye }));
+
+            game.Restart();
+            Assert.That(game.BossesMet, Is.Empty);
+
+            var bossGame = BossGame();
+            Run(bossGame, 0.5f);
+            Assume.That(bossGame.BossPhase, Is.Not.EqualTo(BossPhase.None));
+            Assert.That(bossGame.BossesMet, Is.EquivalentTo(new[] { EvilBubbleDefaults.Hellbomb }));
+        }
     }
 }

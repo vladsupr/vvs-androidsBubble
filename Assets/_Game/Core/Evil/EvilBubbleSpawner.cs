@@ -75,6 +75,46 @@ namespace Game.Core.Evil
             return _eligible[_eligible.Count - 1];
         }
 
+        /// <summary>
+        /// Boss variety, applied when <see cref="Choose"/> picked a boss: an unlocked boss that hasn't appeared in this run
+        /// (<paramref name="met"/>) comes first, the most recently unlocked first; otherwise the same boss never comes twice
+        /// in a row (<paramref name="lastBossId"/>) when another one can appear, re-picked by weight. Only bosses that can
+        /// appear right now are considered. Draws a random number only to re-pick a repeat.
+        /// </summary>
+        public EvilBubbleDefinition VaryBoss(EvilBubbleDefinition picked, int level, ICollection<string> met, string lastBossId,
+            IReadOnlyList<Target> onScreen, IReadOnlyList<EvilBubbleDefinition> announced, IRandom random)
+        {
+            if (picked == null || !picked.IsBoss) return picked;
+
+            EvilBubbleDefinition newest = null;
+            _eligible.Clear();
+            float total = 0f;
+            foreach (var d in _natural)
+            {
+                if (!d.IsBoss || EffectiveUnlockLevel(d) > level || !CanAppear(d, onScreen, announced)) continue;
+                if (!met.Contains(d.Id))
+                {
+                    if (newest == null || EffectiveUnlockLevel(d) > EffectiveUnlockLevel(newest)) newest = d;
+                }
+                else if (d.Id != lastBossId)
+                {
+                    _eligible.Add(d);
+                    total += d.SpawnWeight;
+                }
+            }
+
+            if (newest != null) return newest;
+            if (picked.Id != lastBossId || _eligible.Count == 0) return picked;
+
+            float pick = random.NextFloat() * total;
+            foreach (var d in _eligible)
+            {
+                pick -= d.SpawnWeight;
+                if (pick < 0f) return d;
+            }
+            return _eligible[_eligible.Count - 1];
+        }
+
         /// <summary>On-screen limit and exclusivity (both directions) against what is on screen or announced.</summary>
         public static bool CanAppear(EvilBubbleDefinition d, IReadOnlyList<Target> onScreen, IReadOnlyList<EvilBubbleDefinition> announced)
         {

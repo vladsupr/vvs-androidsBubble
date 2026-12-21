@@ -33,6 +33,8 @@ namespace Game.Core
         Target _bossTarget;
         float _bossWarningLeft;
         float _bossCooldownLeft;
+        readonly HashSet<string> _bossesMet = new HashSet<string>(); // boss ids that appeared this run
+        string _lastBossId;
         readonly IRandom _dropRandom;
         readonly DropRegistry _dropRegistry;
         readonly IDropRule[] _dropRules;
@@ -130,6 +132,9 @@ namespace Game.Core
         /// <summary>Seconds of play left before another boss can be picked.</summary>
         public float BossCooldownLeft => _bossCooldownLeft;
 
+        /// <summary>Boss types whose sequence started in this run (picked or forced), for boss variety.</summary>
+        public IReadOnlyCollection<string> BossesMet => _bossesMet;
+
         bool BossesAllowed => BossPhase == BossPhase.None && _bossCooldownLeft <= 0f;
 
         /// <summary>Total pops in a run needed to reach <paramref name="level"/> (0 for level 1).</summary>
@@ -198,6 +203,8 @@ namespace Game.Core
             _removalsPending = false;
             _hasLastTap = false;
             ResetBoss();
+            _bossesMet.Clear();
+            _lastBossId = null;
             _drops.Clear();
             TargetTimeScale = 1f;
             _timeScaleLeft = 0f;
@@ -324,6 +331,7 @@ namespace Game.Core
             {
                 if (BossPhase != BossPhase.None) return;
                 _boss = definition;
+                RememberBoss(definition);
                 StartBossWarning();
             }
             else if (definition.AnnounceSeconds > 0f) Announce(definition);
@@ -352,7 +360,7 @@ namespace Game.Core
             var evil = _evilSpawner.Choose(Level, _targets, _announced, _random, BossesAllowed);
             if (evil != null)
             {
-                if (evil.IsBoss) QueueBoss(evil);
+                if (evil.IsBoss) QueueBoss(_evilSpawner.VaryBoss(evil, Level, _bossesMet, _lastBossId, _targets, _announced, _random));
                 else if (evil.AnnounceSeconds > 0f) Announce(evil);
                 else SpawnEvilInZone(evil);
                 return;
@@ -635,8 +643,15 @@ namespace Game.Core
         void QueueBoss(EvilBubbleDefinition boss)
         {
             _boss = boss;
+            RememberBoss(boss);
             BossPhase = BossPhase.Clearing;
             Publish(GameEventKind.BossQueued, tag: boss.Id);
+        }
+
+        void RememberBoss(EvilBubbleDefinition boss)
+        {
+            _bossesMet.Add(boss.Id);
+            _lastBossId = boss.Id;
         }
 
         void StartBossWarning()
