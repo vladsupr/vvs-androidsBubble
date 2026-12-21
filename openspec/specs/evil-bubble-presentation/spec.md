@@ -37,7 +37,7 @@ darken slightly.
 - **THEN** it shows "3" and glows brighter than when it appeared
 
 ### Requirement: Dramatic popups
-Popping an evil bubble SHALL show its points ("+30") in bigger, bolder text than normal pop words. Points taken away
+Popping an evil bubble SHALL show its points ("+30") in big, bold text. Points taken away
 SHALL show as a red negative popup ("-50"). Popping a Watcher Eye SHALL show "LEGENDARY!"; popping Lucifer SHALL show
 "GODLIKE!" in a fiery style and "Hell Freezes Over" while the slow motion lasts.
 

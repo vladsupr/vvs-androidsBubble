@@ -18,7 +18,7 @@ namespace Game.Runtime.Evil
     {
         /// <summary>Shown while a (non-boss) evil type is announced. Bosses get the "BOSS" warning instead.</summary>
         const string DefaultWarning = "Something wicked this way comes…";
-        const float PointsScale = 1.4f;       // "+30" is bigger than the 0.6 pop words
+        const float PointsScale = 1.4f;       // "+30" in big, bold text
         const float PopTextScale = 1.5f;      // "LEGENDARY!", "GODLIKE!"
         const float StealScale = 1.2f;
         const float SkyDarkness = 0.7f;

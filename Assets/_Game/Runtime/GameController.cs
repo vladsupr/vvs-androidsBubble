@@ -31,9 +31,6 @@ namespace Game.Runtime
         /// <summary>Blocks game-over buttons briefly so a frantic tap at the moment of death doesn't hit one.</summary>
         const float GameOverInputDelay = 0.6f;
 
-        /// <summary>Pop words stay small: streak accolades are the main praise text ("MISS!" keeps full size).</summary>
-        const float PopWordScale = 0.6f;
-
         /// <summary>A lost-life heart starts no higher than this screen fraction (below the HUD), even for escapes above the play area.</summary>
         const float LostHeartMaxScreenY = 0.85f;
 
@@ -48,7 +45,6 @@ namespace Game.Runtime
 
         readonly List<Vector2> _presses = new List<Vector2>();
         readonly List<TargetVisual> _visuals = new List<TargetVisual>();
-        readonly string[] _popWords = { "POP!", "BONK!", "SPLAT!", "BOOP!", "YOINK!", "KAPOW!", "BLAM!", "PLOP!", "SQUISH!" };
 
         VSTapGame _game;
         HighScoreService _highScores;
@@ -467,12 +463,12 @@ namespace Game.Runtime
         void OnTargetPopped(Target target)
         {
             if (target.IsEvil) return; // EvilPresenter shows points, effects and sounds for those
+            // No text on normal pops: streak accolades are the praise text.
             Vector3 world = ToWorld(target);
             Color color = TargetViews.ColorFor(target.Id);
 
             _effects.Shatter(world, target.CurrentRadius, color);
             _cameraRig.Shake(0.15f, 0.18f);
-            _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), _popWords[Random.Range(0, _popWords.Length)], color, PopWordScale);
             _sfx.Pop();
             _haptics.Light();
         }

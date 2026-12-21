@@ -33,7 +33,7 @@ namespace Game.Runtime.UI
 
         public ComicPopups(RectTransform layer) => _layer = layer;
 
-        /// <param name="scale">Size relative to the full-size word (1 = "MISS!"; pop words use a smaller scale).</param>
+        /// <param name="scale">Size relative to the full-size word (1 = "MISS!").</param>
         /// <param name="duration">Seconds on screen (default 0.75).</param>
         /// <param name="fiery">Flame gradient, yellow at the top to red at the bottom, instead of a flat colour.</param>
         public void Spawn(Vector2 screenPosition, string word, Color color, float scale = 1f, float duration = Duration, bool fiery = false)

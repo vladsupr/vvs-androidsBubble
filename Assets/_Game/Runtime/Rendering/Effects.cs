@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Runtime.UI;
 using UnityEngine;
 
 namespace Game.Runtime.Rendering
@@ -9,7 +10,7 @@ namespace Game.Runtime.Rendering
     /// </summary>
     public sealed class Effects
     {
-        enum Kind { Shard, Puff, Eye, Blob }
+        enum Kind { Shard, Puff, Eye, Blob, Cloud }
         enum ScaleCurve { ShrinkLate, Puff, Deflate, Vanish }
 
         sealed class Piece
@@ -24,12 +25,20 @@ namespace Game.Runtime.Rendering
             public float Life;
             public Vector3 BaseScale;
             public ScaleCurve Curve;
+            public SpriteRenderer Sprite; // Cloud pieces: a soft translucent sprite that fades instead of a lit mesh
+            public Color SpriteColor;
+            public float Drag;            // 1/s: clouds slow down as they spread
         }
+
+        /// <summary>Glow sprite size in world units at scale 1 (64 px at 100 px per unit).</summary>
+        const float CloudSpriteSize = 0.64f;
+        const float CloudZ = -0.6f; // in front of the bubble's position, relative to its radius
 
         readonly RenderAssets _assets;
         readonly Transform _root;
         readonly List<Piece> _live = new List<Piece>();
         readonly Dictionary<Kind, Stack<Piece>> _pools = new Dictionary<Kind, Stack<Piece>>();
+        Sprite _cloudSprite;
 
         public Effects(Transform parent, RenderAssets assets)
         {
@@ -172,37 +181,55 @@ namespace Game.Runtime.Rendering
         }
 
         /// <summary>
-        /// A harmless bubble gets away: it swells a touch and shrinks to nothing in place, inside a ring of pale,
-        /// slowly spreading puffs. Calm on purpose, so it reads as "no loss".
+        /// A harmless bubble gets away: it turns into a small pale cloud that spreads out, drifts up and thins away
+        /// like smoke. Calm on purpose, so it reads as "no loss".
         /// </summary>
         public void Poof(Vector3 center, float radius, Color color)
         {
+            // The bubble itself vanishes quickly behind the cloud.
             Spawn(Kind.Blob, center,
                 color: Color.Lerp(color, Color.white, 0.35f),
                 velocity: Vector3.zero,
                 spin: Vector3.zero,
                 gravity: 0f,
-                life: 0.3f,
+                life: 0.2f,
                 scale: Vector3.one * radius * 2f,
                 curve: ScaleCurve.Vanish,
                 rotation: Quaternion.identity);
 
-            const int puffs = 7;
-            float turn = Random.Range(0f, 2f * Mathf.PI);
+            // A cluster of soft puffs filling the bubble's outline, each drifting its own way.
+            var tint = Color.Lerp(new Color(0.9f, 0.92f, 0.96f), color, 0.15f);
+            const int puffs = 11;
             for (int i = 0; i < puffs; i++)
             {
-                float angle = turn + i * (2f * Mathf.PI / puffs);
-                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
-                Spawn(Kind.Puff, center + dir * (radius * 0.55f),
-                    color: Color.Lerp(new Color(0.86f, 0.88f, 0.92f), Color.white, Random.Range(0f, 0.5f)),
-                    velocity: dir * Random.Range(0.8f, 1.6f) + Vector3.back * 0.5f,
-                    spin: Vector3.zero,
-                    gravity: -0.8f, // drifts up a little, like smoke
-                    life: Random.Range(0.4f, 0.5f),
-                    scale: Vector3.one * radius * Random.Range(0.55f, 0.75f),
-                    curve: ScaleCurve.Puff,
-                    rotation: Quaternion.identity);
+                Vector2 offset = Random.insideUnitCircle * (radius * 0.6f);
+                Vector2 drift = offset.sqrMagnitude > 1e-6f ? offset.normalized : Random.insideUnitCircle.normalized;
+                SpawnCloud(center + new Vector3(offset.x, offset.y, radius * CloudZ - i * 0.002f),
+                    color: Color.Lerp(tint, Color.white, Random.Range(0f, 0.4f)),
+                    alpha: Random.Range(0.55f, 0.8f),
+                    velocity: (Vector3)(drift * Random.Range(1.2f, 2.2f) * Mathf.Max(0.6f, radius)) + Vector3.up * 0.6f,
+                    life: Random.Range(0.8f, 1.1f),
+                    size: radius * Random.Range(1f, 1.4f));
             }
+        }
+
+        void SpawnCloud(Vector3 position, Color color, float alpha, Vector3 velocity, float life, float size)
+        {
+            var p = Rent(Kind.Cloud);
+            p.Transform.localPosition = position;
+            p.Transform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+            p.BaseScale = Vector3.one * (size / CloudSpriteSize);
+            p.Transform.localScale = p.BaseScale;
+            p.Velocity = velocity;
+            p.Spin = new Vector3(0f, 0f, Random.Range(-40f, 40f));
+            p.Gravity = -0.5f; // drifts up, like smoke
+            p.Drag = 2.5f;
+            p.Age = 0f;
+            p.Life = life;
+            color.a = alpha;
+            p.SpriteColor = color;
+            p.Sprite.color = color;
+            _live.Add(p);
         }
 
         public void Update(float deltaTime)
@@ -220,8 +247,21 @@ namespace Game.Runtime.Rendering
                 }
 
                 p.Velocity.y -= p.Gravity * deltaTime;
+                if (p.Drag > 0f) p.Velocity *= Mathf.Exp(-p.Drag * deltaTime);
                 p.Transform.localPosition += p.Velocity * deltaTime;
                 p.Transform.Rotate(p.Spin * deltaTime, Space.Self);
+
+                if (p.Kind == Kind.Cloud)
+                {
+                    // Spreads out fast at first, then slowly, while it thins away.
+                    float grow = 1f + 1.1f * (1f - (1f - t) * (1f - t));
+                    p.Transform.localScale = p.BaseScale * grow;
+                    var c = p.SpriteColor;
+                    c.a *= Mathf.Pow(1f - t, 1.6f);
+                    p.Sprite.color = c;
+                    continue;
+                }
+
                 p.Transform.localScale = Evaluate(p.Curve, p.BaseScale, t);
             }
         }
@@ -267,6 +307,16 @@ namespace Game.Runtime.Rendering
                 var pooled = pool.Pop();
                 pooled.Transform.gameObject.SetActive(true);
                 return pooled;
+            }
+
+            if (kind == Kind.Cloud)
+            {
+                if (_cloudSprite == null) _cloudSprite = ProceduralSprites.CreateGlow(64);
+                var sprite = new GameObject("Cloud").AddComponent<SpriteRenderer>();
+                sprite.transform.SetParent(_root, false);
+                sprite.sprite = _cloudSprite;
+                sprite.sortingOrder = 8; // over bubble faces and badges (sprites sort by order before distance)
+                return new Piece { Kind = kind, Transform = sprite.transform, Sprite = sprite };
             }
 
             var renderer = _assets.CreatePiece(_root, kind.ToString(), kind == Kind.Shard ? _assets.Cube : _assets.Sphere, Color.white);
