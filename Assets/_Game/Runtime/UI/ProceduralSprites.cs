@@ -158,6 +158,46 @@ namespace Game.Runtime.UI
             });
         }
 
+        /// <summary>
+        /// Soft glow along all four edges and clear in the middle, as a 9-sliced sprite: draw it with
+        /// <c>Image.Type.Sliced</c> stretched over the screen, and the glow keeps the same width on every side.
+        /// </summary>
+        public static Sprite CreateEdgeGlow(int size = 64)
+        {
+            float half = size * 0.5f;
+            var sprite = CreateSprite("Edge Glow", size, (dx, dy) =>
+            {
+                float x = 1f - Mathf.Clamp01((half - Mathf.Abs(dx)) / half); // 1 at the left/right edge, 0 in the middle
+                float y = 1f - Mathf.Clamp01((half - Mathf.Abs(dy)) / half);
+                float edge = Mathf.Max(x, y);
+                return edge * edge * edge;
+            }, new Vector4(half - 1f, half - 1f, half - 1f, half - 1f));
+            return sprite;
+        }
+
+        /// <summary>A gold coin: a darker rim, an embossed inner ring, a slot mark and a shine (the "steals points" badge).</summary>
+        public static Sprite CreateCoin(int size = 64)
+        {
+            float radius = size * 0.5f - 1f;
+            var gold = new Color(1f, 0.8f, 0.2f);
+            var rim = new Color(0.72f, 0.46f, 0.05f);
+            var shine = new Color(1f, 0.96f, 0.7f);
+
+            return CreateColorSprite("Coin", size, (dx, dy) =>
+            {
+                float d = Mathf.Sqrt(dx * dx + dy * dy) / radius;
+                float alpha = Mathf.Clamp01((1f - d) * radius + 0.5f);
+                Color color = gold;
+                if (d > 0.8f) color = rim;                                                   // outer rim
+                else if (Mathf.Abs(d - 0.62f) < 0.05f) color = rim;                           // embossed ring
+                else if (Mathf.Abs(dx) < radius * 0.09f && Mathf.Abs(dy) < radius * 0.36f) color = rim; // slot mark
+                float glint = Mathf.Clamp01(1f - new Vector2(dx / radius + 0.35f, dy / radius - 0.35f).magnitude / 0.3f);
+                color = Color.Lerp(color, shine, glint * 0.8f);
+                color.a = alpha;
+                return color;
+            });
+        }
+
         /// <summary>Zig-zag line down the middle of the heart, as an x offset for a given y.</summary>
         static float CrackX(float y)
         {
@@ -173,7 +213,10 @@ namespace Game.Runtime.UI
             return Vector2.Dot(p - a, inward);
         }
 
-        static Sprite CreateSprite(string name, int size, System.Func<float, float, float> alphaAt)
+        static Sprite CreateSprite(string name, int size, System.Func<float, float, float> alphaAt, Vector4 border = default) =>
+            CreateColorSprite(name, size, (dx, dy) => new Color(1f, 1f, 1f, alphaAt(dx, dy)), border);
+
+        static Sprite CreateColorSprite(string name, int size, System.Func<float, float, Color> colorAt, Vector4 border = default)
         {
             var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
             {
@@ -187,13 +230,15 @@ namespace Game.Runtime.UI
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                byte alpha = (byte)(alphaAt(x - center, y - center) * 255f);
-                pixels[y * size + x] = new Color32(255, 255, 255, alpha);
+                pixels[y * size + x] = colorAt(x - center, y - center);
             }
 
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
-            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            var rect = new Rect(0, 0, size, size);
+            return border == default
+                ? Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), 100f)
+                : Sprite.Create(texture, rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, border);
         }
     }
 }

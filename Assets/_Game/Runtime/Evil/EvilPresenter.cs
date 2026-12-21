@@ -25,7 +25,6 @@ namespace Game.Runtime.Evil
 
         static readonly Color StealColor = new Color(1f, 0.2f, 0.2f);
         static readonly Color IceColor = new Color(0.65f, 0.9f, 1f);
-        static readonly Color BlastFlash = new Color(1f, 0.15f, 0.05f, 0.45f);
         static readonly Color WarningFlash = new Color(0.7f, 0f, 0f, 0.35f);
 
         /// <summary>Debug keys 1-6.</summary>
@@ -130,8 +129,8 @@ namespace Game.Runtime.Evil
                     if (e.Value < 0) OnScoreStolen(target, -e.Value);
                     break;
                 case GameEventKind.LifeLost:
+                    // The flying heart and the red edge glow come from GameController, the same for every lost life.
                     _cameraRig.Shake(0.3f, 0.4f);
-                    _banner.Flash(BlastFlash, 0.45f);
                     _haptics.Heavy();
                     break;
                 case GameEventKind.EvilAnnounced:
@@ -190,6 +189,17 @@ namespace Game.Runtime.Evil
         {
             if (target == null || !target.IsEvil) return;
             var style = _views.StyleFor(target);
+
+            if (target.Evil.EscapePenalty == EscapePenalty.None)
+            {
+                // Costs nothing: a calm poof in place, inside the play area, with no laugh, shake or vibration.
+                Vector3 world = ToWorld(target);
+                world.y = Mathf.Min(world.y, _origin.y + _game.Height - target.CurrentRadius);
+                _effects.Poof(world, target.CurrentRadius, style.Body);
+                _audio.Play(target.Evil.Definition.AudioKey, EvilSound.Poof, 1f, 0.8f);
+                return;
+            }
+
             _effects.FlyOff(ToWorld(target), target.CurrentRadius, style.Body);
             bool giggles = target.Evil.Definition.Id == EvilBubbleDefaults.Imp;
             _audio.Play(target.Evil.Definition.AudioKey, giggles ? EvilSound.Giggle : EvilSound.Laugh, style.Infernal ? 0.8f : 1.25f);
@@ -278,8 +288,7 @@ namespace Game.Runtime.Evil
                     break;
                 case EvilCue.PlayerBlast:
                     _effects.Embers(world, radius * 1.5f, new Color(1f, 0.4f, 0.05f), 24);
-                    _cameraRig.Shake(0.5f, 0.5f);
-                    _banner.Flash(BlastFlash, 0.5f);
+                    _cameraRig.Shake(0.5f, 0.5f); // no full-screen flash: the lost life's red edge glow says it
                     _audio.Play(audioKey, EvilSound.Explosion, 0.8f);
                     break;
                 case EvilCue.Summon:

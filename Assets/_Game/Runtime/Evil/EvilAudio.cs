@@ -8,7 +8,7 @@ namespace Game.Runtime.Evil
 {
     public enum EvilSound
     {
-        Spawn, Giggle, Whisper, Laugh, Growl, Scream, Explosion, Teleport, Split, Hit, Steal, Dash,
+        Spawn, Giggle, Whisper, Laugh, Growl, Scream, Explosion, Teleport, Split, Hit, Steal, Dash, Poof,
     }
 
     /// <summary>
@@ -54,6 +54,7 @@ namespace Game.Runtime.Evil
             _placeholders[(int)EvilSound.Split] = Synth("Evil Split", 0.3f, 0.45f, (t, u, n) => Pulses(t, 0.13f, 0.6f) * (Sine(Chirp(t % 0.13f, 900f, 260f, 0.13f)) + n * 0.3f));
             _placeholders[(int)EvilSound.Hit] = Synth("Evil Hit", 0.14f, 0.55f, (t, u, n) => Sine(Chirp(t, 240f, 110f, 0.14f)) + n * 0.35f);
             _placeholders[(int)EvilSound.Steal] = Synth("Evil Steal", 0.4f, 0.4f, (t, u, n) => Square(Chirp(t, 700f, 180f, 0.4f)) * 0.5f);
+            _placeholders[(int)EvilSound.Poof] = Synth("Evil Poof", 0.22f, 0.3f, PoofSample());
             _placeholders[(int)EvilSound.Dash] = Synth("Evil Dash", 0.3f, 0.4f, (t, u, n) => n * Mathf.Sin(u * Mathf.PI) + Sine(Chirp(t, 200f, 600f, 0.3f)) * 0.3f);
         }
 
@@ -131,6 +132,18 @@ namespace Game.Runtime.Evil
                 low += (n - low) * 0.08f; // one-pole low-pass: a rumble, not a hiss
                 float decay = Mathf.Pow(1f - u, 2.5f);
                 return (low * 3f + Sine(Chirp(t, 90f, 35f, 0.9f)) * 0.6f) * decay;
+            };
+        }
+
+        /// <summary>A soft, airy "pff": low-passed noise with a quick swell and a smooth tail, no pitch.</summary>
+        static Func<float, float, float, float> PoofSample()
+        {
+            float low = 0f;
+            return (t, u, n) =>
+            {
+                low += (n - low) * 0.18f;
+                float swell = u < 0.15f ? u / 0.15f : Mathf.Pow(1f - (u - 0.15f) / 0.85f, 2f);
+                return low * 2.2f * swell;
             };
         }
 

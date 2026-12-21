@@ -17,6 +17,9 @@ namespace Game.Runtime.UI
             // First child = drawn first: spawn flashes sit above the 3D scene but below the HUD and all screens.
             SpawnFlashes = new SpawnFlashes(UiFactory.CreateRect(canvas.transform, "Spawn Flashes", Vector2.zero, Vector2.one));
 
+            // The red "life lost" glow covers the whole screen, edges included, below the HUD.
+            EdgeFlash = new EdgeFlash(UiFactory.CreateRect(canvas.transform, "Edge Flash", Vector2.zero, Vector2.one));
+
             _safeArea = UiFactory.CreateRect(canvas.transform, "Safe Area", Vector2.zero, Vector2.one);
 
             Hud = new HudScreen(_safeArea);
@@ -40,6 +43,7 @@ namespace Game.Runtime.UI
 
         public ComicPopups Popups { get; }
         public SpawnFlashes SpawnFlashes { get; }
+        public EdgeFlash EdgeFlash { get; }
         public EvilIntroBanner EvilBanner { get; }
 
         public HudScreen Hud { get; }

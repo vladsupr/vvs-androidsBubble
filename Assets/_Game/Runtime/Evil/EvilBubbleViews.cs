@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Evil;
 using Game.Runtime.Rendering;
 using Game.Runtime.UI;
 using UnityEngine;
@@ -10,7 +11,8 @@ namespace Game.Runtime.Evil
     /// Pooled views for the evil bubbles in <see cref="VSTapGame.Targets"/> (normal ones are drawn by
     /// <see cref="TargetViews"/>). Each view is a dark, lit sphere with a dark outline and a glowing aura behind it, its
     /// type's face in front, and state on top: cracks, a countdown, a fading Wraith, a Watcher pupil that follows your
-    /// finger, a red flash before Lucifer dashes. Faces are unlit sprites, so glowing eyes stay bright.
+    /// finger, a red flash before Lucifer dashes, and a coin badge on bubbles that steal points if they get away.
+    /// Faces are unlit sprites, so glowing eyes stay bright.
     /// </summary>
     public sealed class EvilBubbleViews
     {
@@ -22,6 +24,8 @@ namespace Game.Runtime.Evil
         const float PhasedAlpha = 0.2f;
         const float FadeSpeed = 5f;           // alpha per second while a Wraith fades in or out
         const float PupilTravel = 0.16f;
+        const float BadgeDiameter = 0.34f;    // fraction of the bubble's diameter
+        static readonly Vector3 BadgePosition = new Vector3(0.36f, -0.3f, FaceZ - 0.03f); // lower right, over the rim
 
         static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 
@@ -34,6 +38,7 @@ namespace Game.Runtime.Evil
             public SpriteRenderer Face;
             public SpriteRenderer Crack;
             public SpriteRenderer Pupil;
+            public SpriteRenderer Badge;
             public TextMesh Countdown;
             public EvilStyle Style;
             public float Seed;
@@ -46,6 +51,7 @@ namespace Game.Runtime.Evil
         readonly EvilArt _art;
         readonly Transform _root;
         readonly Font _font;
+        readonly Sprite _coin;
         readonly Dictionary<int, View> _active = new Dictionary<int, View>();
         readonly Stack<View> _free = new Stack<View>();
         readonly HashSet<int> _seen = new HashSet<int>();
@@ -57,6 +63,7 @@ namespace Game.Runtime.Evil
             _assets = assets;
             _art = art;
             _font = UiFactory.GetFont();
+            _coin = ProceduralSprites.CreateCoin();
             _root = new GameObject("Evil Bubbles").transform;
             _root.SetParent(parent, false);
         }
@@ -127,6 +134,7 @@ namespace Game.Runtime.Evil
             view.Pupil.enabled = style.Pupil != null;
             if (style.Pupil != null) view.Pupil.sprite = style.Pupil;
             view.Countdown.gameObject.SetActive(style.Countdown);
+            view.Badge.enabled = target.Evil.EscapePenalty == EscapePenalty.Points;
         }
 
         void UpdateView(View view, Target target, Vector3 position, float time, float deltaTime)
@@ -186,6 +194,7 @@ namespace Game.Runtime.Evil
             view.Aura.transform.localScale = Vector3.one * auraSize;
 
             if (state.Cracked != view.Crack.enabled) view.Crack.enabled = state.Cracked;
+            if (view.Badge.enabled) view.Badge.color = new Color(1f, 1f, 1f, alpha);
 
             if (view.Pupil.enabled)
             {
@@ -225,7 +234,9 @@ namespace Game.Runtime.Evil
                 Face = CreateSprite(root, "Face", null, FaceZ, EvilArt.FaceExtent, 3),
                 Crack = CreateSprite(root, "Crack", _art.Crack, FaceZ - 0.005f, EvilArt.FaceExtent, 4),
                 Pupil = CreateSprite(root, "Pupil", null, FaceZ - 0.01f, EvilArt.FaceExtent * 0.5f, 5),
+                Badge = CreateSprite(root, "Coin Badge", _coin, 0f, BadgeDiameter / (_coin.rect.width / _coin.pixelsPerUnit), 7),
             };
+            view.Badge.transform.localPosition = BadgePosition;
 
             var countdown = new GameObject("Countdown").AddComponent<TextMesh>();
             countdown.transform.SetParent(root, false);

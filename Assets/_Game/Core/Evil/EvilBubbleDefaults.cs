@@ -14,7 +14,11 @@ namespace Game.Core.Evil
     /// fireRing, summonAtHp), on-pop (split, areaExplosion, slowMotion), on-escape (stealPoints, stealScorePercent,
     /// loseLife), timed (phase, possess, teleportEvery) and on-player-miss (speedUpOnMiss). Each takes named parameters.</item>
     /// <item>Only if it needs a brand-new trick: write one class deriving from <see cref="EvilBehavior"/> that implements
-    /// the hook interface(s) it needs, and register it by id in <see cref="EvilBubbleRegistry.CreateDefault"/>.</item>
+    /// the hook interface(s) it needs, and register it by id in <see cref="EvilBubbleRegistry.CreateDefault"/>. An escape
+    /// behavior that costs the player something also implements <see cref="IEscapePenaltySource"/>.</item>
+    /// <item>No wiring for the escape look: the escape behaviors set the type's <see cref="EscapePenalty"/>. A type that
+    /// costs a life sends a heart flying to the lives row, one that costs only points wears a coin badge, and one that
+    /// costs nothing vanishes with a "poof".</item>
     /// <item>Optional art and sounds: the presentation looks them up by <c>VisualKey</c> / <c>AudioKey</c>; unknown keys
     /// fall back to a generic evil look and placeholder sounds.</item>
     /// </list>

@@ -22,11 +22,15 @@ namespace Game.Runtime.UI
         const int ScoreFontSize = 48;
         const int BestFontSize = 40;
 
-        /// <summary>A caught heart drop flies from the catch point into the row of hearts.</summary>
+        /// <summary>
+        /// A heart flies between the play area and the row of hearts: gold from a caught heart drop (a life gained),
+        /// red from where a life was lost (the row's heart breaks when it arrives).
+        /// </summary>
         const float FlyTime = 0.5f;
         const float FlySize = 60f;
         const float FlyArc = 160f; // reference pixels the flight bulges sideways
-        static readonly Color FlyColor = new Color(1f, 0.82f, 0.25f);
+        static readonly Color GainFlyColor = new Color(1f, 0.82f, 0.25f);
+        static readonly Color LossFlyColor = new Color(1f, 0.2f, 0.25f);
 
         readonly Text _score;
         readonly LivesHearts _lives;
@@ -36,6 +40,7 @@ namespace Game.Runtime.UI
         RectTransform _flyTarget;
         Vector2 _flyStart;
         float _flyAge = FlyTime;
+        bool _flyIsLoss;
         int _shownScore = -1, _shownBest = -1;
 
         public HudScreen(Transform parent) : base(parent, "HUD")
@@ -53,7 +58,7 @@ namespace Game.Runtime.UI
             flyRect.sizeDelta = new Vector2(FlySize, FlySize);
             _flyer = flyRect.gameObject.AddComponent<Image>();
             _flyer.sprite = ProceduralSprites.CreateHeart();
-            _flyer.color = FlyColor;
+            _flyer.color = GainFlyColor;
             _flyer.raycastTarget = false;
             _flyer.enabled = false;
 
@@ -79,14 +84,42 @@ namespace Game.Runtime.UI
         /// </summary>
         public void FlyHeartToLives(Vector2 screenPoint, int lives)
         {
-            _flyTarget = _lives.Gain(lives, FlyTime);
+            EndFlight();
+            StartFlight(_lives.Gain(lives, FlyTime), screenPoint, false);
+        }
+
+        /// <summary>
+        /// A life was lost at <paramref name="screenPoint"/>: a red heart flies from there to the heart of that life,
+        /// which breaks when the flying heart arrives. <paramref name="lives"/> is the count left.
+        /// </summary>
+        public void FlyLostHeart(Vector2 screenPoint, int lives)
+        {
+            EndFlight();
+            var target = _lives.Lose(lives, FlyTime);
+            if (!StartFlight(target, screenPoint, true)) _lives.BreakPending();
+        }
+
+        bool StartFlight(RectTransform target, Vector2 screenPoint, bool isLoss)
+        {
+            _flyTarget = target;
             if (_flyTarget == null ||
                 !RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, screenPoint, null, out _flyStart))
-                return;
+                return false;
 
+            _flyIsLoss = isLoss;
+            _flyer.color = isLoss ? LossFlyColor : GainFlyColor;
             _flyAge = 0f;
             _flyer.enabled = true;
             PlaceFlyer(0f);
+            return true;
+        }
+
+        /// <summary>A new flight replaces the one in progress: a heart waiting for the old flight breaks now.</summary>
+        void EndFlight()
+        {
+            if (_flyAge < FlyTime && _flyIsLoss) _lives.BreakPending();
+            _flyAge = FlyTime;
+            _flyer.enabled = false;
         }
 
         public void SetStats(int score, int level, int lives, int best)

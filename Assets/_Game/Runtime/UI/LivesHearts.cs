@@ -7,7 +7,7 @@ namespace Game.Runtime.UI
     /// <summary>
     /// Remaining lives as a row of slowly swaying hearts. When a life is lost its heart pulses, cracks in two, and
     /// the halves tumble apart with a few shards and fade away. A life gained during a run pops a new heart in with a
-    /// golden flash while the others slide aside; the row shrinks to fit its container. Driven with scaled time, so it
+    /// golden flash while the others slide aside. A lost heart can wait for a heart flying in before it breaks; the row shrinks to fit its container. Driven with scaled time, so it
     /// freezes while paused. Slots are created once (when more lives than ever before are shown); nothing is
     /// allocated per frame.
     /// </summary>
@@ -38,6 +38,7 @@ namespace Game.Runtime.UI
             public readonly Vector2[] ShardVelocity = new Vector2[ShardsPerHeart];
             public bool Alive;
             public float BreakAge = -1f; // >= 0 while the break animation runs
+            public float BreakDelay;     // > 0 while a lost heart waits for the flying heart before it breaks
             public float GainAge = GainTime; // < GainTime while popping in; negative while waiting for a flying heart
             public float X;
             public float SplitAngle;
@@ -90,6 +91,32 @@ namespace Game.Runtime.UI
         }
 
         /// <summary>
+        /// Shrinks the row to <paramref name="lives"/>. The lost hearts break after <paramref name="delay"/> seconds
+        /// (time for a heart to fly in from where the life was lost), or at once when it is 0. Returns the first lost
+        /// heart, the place a flying heart should aim for, or null if no heart was lost.
+        /// </summary>
+        public RectTransform Lose(int lives, float delay)
+        {
+            lives = Mathf.Max(0, lives);
+            if (_shown < 0 || lives >= _shown || lives >= _slots.Count) return null;
+
+            for (int i = lives; i < _shown && i < _slots.Count; i++)
+            {
+                if (delay > 0f && _slots[i].Alive) _slots[i].BreakDelay = delay;
+                else StartBreak(_slots[i]);
+            }
+            _shown = lives;
+            return _slots[lives].Root;
+        }
+
+        /// <summary>Breaks every heart still waiting for its flying heart right now (a new flight took over).</summary>
+        public void BreakPending()
+        {
+            foreach (var slot in _slots)
+                if (slot.BreakDelay > 0f) StartBreak(slot);
+        }
+
+        /// <summary>
         /// Grows the row to <paramref name="lives"/>. The new hearts pop in after <paramref name="delay"/> seconds
         /// (time for a heart to fly in). Returns the last new heart, the place a flying heart should aim for.
         /// </summary>
@@ -133,6 +160,7 @@ namespace Game.Runtime.UI
                 if (slot.Alive || slot.BreakAge >= 0f)
                     slot.Whole.rectTransform.localRotation = Quaternion.Euler(0f, 0f, SwayAngle(i));
                 if (slot.Alive && slot.GainAge < GainTime) AnimateGain(slot, dt);
+                if (slot.BreakDelay > 0f && (slot.BreakDelay -= dt) <= 0f) StartBreak(slot);
                 if (slot.BreakAge >= 0f) AnimateBreak(slot, dt);
             }
         }
@@ -226,6 +254,7 @@ namespace Game.Runtime.UI
         {
             slot.Alive = alive;
             slot.BreakAge = -1f;
+            slot.BreakDelay = 0f;
             slot.GainAge = GainTime;
             slot.Whole.enabled = alive;
             slot.Whole.color = HeartColor;
@@ -243,6 +272,7 @@ namespace Game.Runtime.UI
 
         static void StartBreak(Slot slot)
         {
+            slot.BreakDelay = 0f;
             if (!slot.Alive) return;
             slot.Alive = false;
             slot.BreakAge = 0f;

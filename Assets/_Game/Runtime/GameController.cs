@@ -34,6 +34,9 @@ namespace Game.Runtime
         /// <summary>Pop words stay small: streak accolades are the main praise text ("MISS!" keeps full size).</summary>
         const float PopWordScale = 0.6f;
 
+        /// <summary>A lost-life heart starts no higher than this screen fraction (below the HUD), even for escapes above the play area.</summary>
+        const float LostHeartMaxScreenY = 0.85f;
+
         /// <summary>Empty space kept free of targets, as fractions of the safe-area height.</summary>
         const float PlayAreaTopGap = 0.04f;       // between the HUD band (score, pause, best) and the targets
         const float PlayAreaBottomGap = 0.04f;    // between the level band at the bottom and the targets
@@ -101,6 +104,7 @@ namespace Game.Runtime
             _game.TargetPopped += OnTargetPopped;
             _game.TargetExpired += OnTargetExpired;
             _game.GameOver += OnGameOver;
+            _game.Event += OnGameEvent;
 
             // Praise phrases: rules listen to the game's event stream; the presenter draws behind the bubbles.
             _accolades = AccoladeSystem.CreateDefault(_game.Config);
@@ -169,6 +173,7 @@ namespace Game.Runtime
                 _game.TargetPopped -= OnTargetPopped;
                 _game.TargetExpired -= OnTargetExpired;
                 _game.GameOver -= OnGameOver;
+                _game.Event -= OnGameEvent;
                 _accolades?.Detach(_game);
             }
             if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
@@ -217,6 +222,7 @@ namespace Game.Runtime
             _accoladePresenter.Update(dt); // scaled: freezes while paused
             _ui.Hud.SetStats(_game.Score, _game.Level, _game.Lives, _highScores.Best);
             _ui.Hud.Animate(dt); // scaled: freezes while paused
+            _ui.EdgeFlash.Update(dt); // scaled: freezes while paused
         }
 
         // After every Update (so the scene is final for this frame) and outside rendering.
@@ -300,6 +306,7 @@ namespace Game.Runtime
             _views.LookAt(new Vector3(_areaOrigin.x + _areaSize.x * 0.5f, _areaOrigin.y + _areaSize.y * 0.5f, 0f));
             _ui.HideAll();
             _ui.Hud.ResetLives(_game.Lives);
+            _ui.EdgeFlash.Clear();
             _ui.Hud.Show();
         }
 
@@ -479,6 +486,28 @@ namespace Game.Runtime
             _ui.Popups.Spawn(_cameraRig.Camera.WorldToScreenPoint(world), "MISS!", new Color(1f, 0.35f, 0.35f));
             _sfx.Sad();
             _haptics.Heavy();
+            ShowLifeLost(target, _game.Lives);
+        }
+
+        void OnGameEvent(GameEvent e)
+        {
+            // Normal bubbles report their lost life through TargetExpired (above); evil ones publish LifeLost.
+            if (e.Kind == GameEventKind.LifeLost) ShowLifeLost(e.Target, e.Value);
+        }
+
+        /// <summary>
+        /// A life was lost because of <paramref name="source"/>: a red heart flies from it to the heart of that life and
+        /// the screen edges flash red. Nothing flies for the last life: the game-over feedback takes over.
+        /// </summary>
+        void ShowLifeLost(Target source, int livesLeft)
+        {
+            if (livesLeft <= 0) return;
+            Vector2 screen = source != null
+                ? (Vector2)_cameraRig.Camera.WorldToScreenPoint(ToWorld(source))
+                : new Vector2(Screen.width * 0.5f, Screen.height * LostHeartMaxScreenY);
+            screen.y = Mathf.Min(screen.y, Screen.height * LostHeartMaxScreenY); // escapes happen above the play area
+            _ui.Hud.FlyLostHeart(screen, livesLeft);
+            _ui.EdgeFlash.Play();
         }
 
         void OnGameOver()

@@ -514,28 +514,32 @@ namespace Game.Core.Evil
     // ---- Escape -------------------------------------------------------------------------------------------------
 
     /// <summary><c>stealPoints</c>: on escape, takes <c>amount</c> points.</summary>
-    public sealed class StealPointsOnEscape : EvilBehavior, IOnEscapeBehavior
+    public sealed class StealPointsOnEscape : EvilBehavior, IOnEscapeBehavior, IEscapePenaltySource
     {
         readonly int _amount;
 
         public StealPointsOnEscape(BehaviorSpec spec) => _amount = (int)spec.Number("amount");
 
+        public EscapePenalty Penalty => EscapePenalty.Points;
+
         public void OnEscape(IEvilContext context, Target bubble) => context.AddScore(-_amount, bubble);
     }
 
     /// <summary><c>stealScorePercent</c>: on escape, takes <c>percent</c>% of the current score (rounded down).</summary>
-    public sealed class StealScorePercentOnEscape : EvilBehavior, IOnEscapeBehavior
+    public sealed class StealScorePercentOnEscape : EvilBehavior, IOnEscapeBehavior, IEscapePenaltySource
     {
         readonly float _percent;
 
         public StealScorePercentOnEscape(BehaviorSpec spec) => _percent = spec.Number("percent");
+
+        public EscapePenalty Penalty => EscapePenalty.Points;
 
         public void OnEscape(IEvilContext context, Target bubble) =>
             context.AddScore(-(int)(context.Score * _percent / 100f), bubble);
     }
 
     /// <summary><c>loseLife</c>: on escape, the player loses <c>count</c> lives; <c>shake</c> 1 blasts the screen.</summary>
-    public sealed class LoseLifeOnEscape : EvilBehavior, IOnEscapeBehavior
+    public sealed class LoseLifeOnEscape : EvilBehavior, IOnEscapeBehavior, IEscapePenaltySource
     {
         readonly int _count;
         readonly bool _blast;
@@ -545,6 +549,8 @@ namespace Game.Core.Evil
             _count = (int)spec.Number("count", 1f);
             _blast = spec.Number("shake", 1f) > 0f;
         }
+
+        public EscapePenalty Penalty => _count > 0 ? EscapePenalty.Life : EscapePenalty.None;
 
         public void OnEscape(IEvilContext context, Target bubble)
         {

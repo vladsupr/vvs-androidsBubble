@@ -82,6 +82,35 @@ namespace Game.Tests
             },
         };
 
+        // ---- Escape penalty --------------------------------------------------------------------------
+
+        [TestCase(EvilBubbleDefaults.Imp, EscapePenalty.Points)]
+        [TestCase(EvilBubbleDefaults.Wraith, EscapePenalty.None)]
+        [TestCase(EvilBubbleDefaults.Hydra, EscapePenalty.None)]
+        [TestCase(EvilBubbleDefaults.MiniHydra, EscapePenalty.None)]
+        [TestCase(EvilBubbleDefaults.Hellbomb, EscapePenalty.Life)]
+        [TestCase(EvilBubbleDefaults.WatcherEye, EscapePenalty.Life)]
+        [TestCase(EvilBubbleDefaults.Lucifer, EscapePenalty.Life)] // steals points too: the worse penalty wins
+        public void EscapePenalty_DefaultTypes(string typeId, EscapePenalty expected)
+        {
+            var game = CreateGame();
+            var bubble = Spawn(game, typeId, AreaWidth / 2f, AreaHeight / 2f);
+
+            Assert.That(bubble.Evil.EscapePenalty, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void EscapePenalty_NewTypeFollowsItsBehaviors()
+        {
+            var game = CreateGame(configure: c =>
+            {
+                c.Evil.Types = c.Evil.Types.Concat(WithType(new BehaviorSpec("rise"), new BehaviorSpec("stealPoints").With("amount", 5f)).Types).ToArray();
+            });
+            var bubble = Spawn(game, "gremlin", AreaWidth / 2f, AreaHeight / 2f);
+
+            Assert.That(bubble.Evil.EscapePenalty, Is.EqualTo(EscapePenalty.Points));
+        }
+
         [Test]
         public void Registry_RejectsUnknownBehaviorNamingTypeAndBehavior()
         {

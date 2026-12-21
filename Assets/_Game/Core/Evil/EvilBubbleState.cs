@@ -29,6 +29,7 @@ namespace Game.Core.Evil
                 if (behavior is IOnEscapeBehavior e) onEscape.Add(e);
                 if (behavior is ITimedBehavior t) timed.Add(t);
                 if (behavior is IOnPlayerMissBehavior x) onMiss.Add(x);
+                if (behavior is IEscapePenaltySource s && s.Penalty > EscapePenalty) EscapePenalty = s.Penalty;
             }
 
             Movement = movement.ToArray();
@@ -41,6 +42,9 @@ namespace Game.Core.Evil
 
         public EvilBubbleDefinition Definition { get; }
         public IReadOnlyList<EvilBehavior> Behaviors { get; }
+
+        /// <summary>The worst thing its escape costs the player (from its escape behaviors); drives the escape look.</summary>
+        public EscapePenalty EscapePenalty { get; }
 
         /// <summary>Current speed multiplier (changes with rage, misses...).</summary>
         public float Speed { get; internal set; }

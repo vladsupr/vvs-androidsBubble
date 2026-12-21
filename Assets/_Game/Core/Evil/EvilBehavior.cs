@@ -75,6 +75,28 @@ namespace Game.Core.Evil
         void OnEscape(IEvilContext context, Target bubble);
     }
 
+    /// <summary>What letting an evil bubble escape costs the player, worst first. Drives how the escape is presented.</summary>
+    public enum EscapePenalty
+    {
+        /// <summary>Nothing: popping it is optional (the escape "poofs").</summary>
+        None,
+
+        /// <summary>Points only (the bubble wears a coin badge).</summary>
+        Points,
+
+        /// <summary>A life (a heart flies to the lives row).</summary>
+        Life,
+    }
+
+    /// <summary>
+    /// Implemented by escape behaviors that cost the player something, so the bubble's <see cref="EscapePenalty"/>
+    /// follows from its behavior list and new types need no extra wiring.
+    /// </summary>
+    public interface IEscapePenaltySource
+    {
+        EscapePenalty Penalty { get; }
+    }
+
     /// <summary>Periodic effects, every tick while on screen.</summary>
     public interface ITimedBehavior
     {

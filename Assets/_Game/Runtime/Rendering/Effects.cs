@@ -5,12 +5,12 @@ namespace Game.Runtime.Rendering
 {
     /// <summary>
     /// Pooled cartoon physics effects: shatter (shards + dust + flying googly eyes) when a target is
-    /// popped, and a sad deflate when one expires. No physics engine: simple ballistic motion.
+    /// popped, a sad deflate when one expires, and a soft "poof" when a harmless one gets away. No physics engine: simple ballistic motion.
     /// </summary>
     public sealed class Effects
     {
         enum Kind { Shard, Puff, Eye, Blob }
-        enum ScaleCurve { ShrinkLate, Puff, Deflate }
+        enum ScaleCurve { ShrinkLate, Puff, Deflate, Vanish }
 
         sealed class Piece
         {
@@ -171,6 +171,40 @@ namespace Game.Runtime.Rendering
                 rotation: Quaternion.identity);
         }
 
+        /// <summary>
+        /// A harmless bubble gets away: it swells a touch and shrinks to nothing in place, inside a ring of pale,
+        /// slowly spreading puffs. Calm on purpose, so it reads as "no loss".
+        /// </summary>
+        public void Poof(Vector3 center, float radius, Color color)
+        {
+            Spawn(Kind.Blob, center,
+                color: Color.Lerp(color, Color.white, 0.35f),
+                velocity: Vector3.zero,
+                spin: Vector3.zero,
+                gravity: 0f,
+                life: 0.3f,
+                scale: Vector3.one * radius * 2f,
+                curve: ScaleCurve.Vanish,
+                rotation: Quaternion.identity);
+
+            const int puffs = 7;
+            float turn = Random.Range(0f, 2f * Mathf.PI);
+            for (int i = 0; i < puffs; i++)
+            {
+                float angle = turn + i * (2f * Mathf.PI / puffs);
+                var dir = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f);
+                Spawn(Kind.Puff, center + dir * (radius * 0.55f),
+                    color: Color.Lerp(new Color(0.86f, 0.88f, 0.92f), Color.white, Random.Range(0f, 0.5f)),
+                    velocity: dir * Random.Range(0.8f, 1.6f) + Vector3.back * 0.5f,
+                    spin: Vector3.zero,
+                    gravity: -0.8f, // drifts up a little, like smoke
+                    life: Random.Range(0.4f, 0.5f),
+                    scale: Vector3.one * radius * Random.Range(0.55f, 0.75f),
+                    curve: ScaleCurve.Puff,
+                    rotation: Quaternion.identity);
+            }
+        }
+
         public void Update(float deltaTime)
         {
             for (int i = _live.Count - 1; i >= 0; i--)
@@ -201,6 +235,8 @@ namespace Game.Runtime.Rendering
                 case ScaleCurve.Deflate:
                     float spread = 1f + 0.7f * t;
                     return new Vector3(baseScale.x * spread, baseScale.y * Mathf.Max(0.02f, 1f - t), baseScale.z * spread);
+                case ScaleCurve.Vanish: // a small swell, then a quick ease-in shrink to nothing
+                    return baseScale * (t < 0.25f ? 1f + 0.12f * (t / 0.25f) : 1.12f * (1f - Mathf.SmoothStep(0f, 1f, (t - 0.25f) / 0.75f)));
                 default: // ShrinkLate: full size, then shrink away over the last 40%
                     return baseScale * (t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f);
             }
