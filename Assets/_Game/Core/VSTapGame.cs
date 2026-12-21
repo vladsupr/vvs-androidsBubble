@@ -284,17 +284,22 @@ namespace Game.Core
                 return true;
             }
 
-            // Newest targets are drawn on top, so test them first.
+            // The bubble drawn on top takes the tap: the one whose escape costs the most, the newest among equals.
+            Target hit = null;
             for (int i = _targets.Count - 1; i >= 0; i--)
             {
-                var target = _targets[i];
-                if (target.IsRemoved || !target.Contains(x, y)) continue;
+                var candidate = _targets[i];
+                if (candidate.IsRemoved || !candidate.Contains(x, y)) continue;
+                if (candidate.IsEvil && candidate.Evil.Phased) continue; // passes through
+                if (hit == null || candidate.EscapePenalty > hit.EscapePenalty) hit = candidate;
+            }
 
+            if (hit != null)
+            {
+                var target = hit;
                 if (target.IsEvil)
                 {
-                    var evil = target.Evil;
-                    if (evil.Phased) continue;          // passes through
-                    if (evil.IsInvincible) return false; // absorbed: not a hit, not a miss
+                    if (target.Evil.IsInvincible) return false; // absorbed: not a hit, not a miss
                     Hit(target);
                 }
                 else

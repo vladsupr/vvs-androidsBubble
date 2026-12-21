@@ -1051,5 +1051,50 @@ namespace Game.Tests
             Assume.That(bossGame.BossPhase, Is.Not.EqualTo(BossPhase.None));
             Assert.That(bossGame.BossesMet, Is.EquivalentTo(new[] { EvilBubbleDefaults.Hellbomb }));
         }
+
+        // ---- Tap priority by escape cost -------------------------------------------------------------
+
+        [TestCase(EvilBubbleDefaults.Imp)]    // steals points
+        [TestCase(EvilBubbleDefaults.Wraith)] // harmless
+        public void TapHitsTheNormalBubbleUnderANewerCheaperEvilOne(string evilId)
+        {
+            var game = CreateGame(normals: true);
+            game.Tick(0.01f);
+            var normal = Normals(game).Single();
+            var evil = Spawn(game, evilId, normal.X, normal.Y);
+            Assume.That(evil.Evil.Phased, Is.False);
+            Assert.That(normal.EscapePenalty, Is.EqualTo(EscapePenalty.Life));
+
+            Assert.That(game.TryTap(normal.X, normal.Y), Is.True);
+
+            Assert.That(game.Targets, Has.No.Member(normal), "the life-costing bubble is hit");
+            Assert.That(game.Targets, Does.Contain(evil));
+        }
+
+        [Test]
+        public void TapHitsALifeCostingEvilBubbleUnderAPointThief()
+        {
+            var game = CreateGame();
+            var bomb = Spawn(game, EvilBubbleDefaults.Hellbomb, 4f, 4f);
+            var imp = Spawn(game, EvilBubbleDefaults.Imp, 4f, 4f);
+
+            game.TryTap(4f, 4f);
+
+            Assert.That(bomb.HitPoints, Is.EqualTo(2));
+            Assert.That(game.Targets, Does.Contain(imp));
+        }
+
+        [Test]
+        public void EqualCostsStillHitTheNewest()
+        {
+            var game = CreateGame();
+            var older = Spawn(game, EvilBubbleDefaults.Imp, 4f, 4f);
+            var newer = Spawn(game, EvilBubbleDefaults.Imp, 4f, 4f);
+
+            game.TryTap(4f, 4f);
+
+            Assert.That(game.Targets, Does.Contain(older));
+            Assert.That(game.Targets, Has.No.Member(newer));
+        }
     }
 }

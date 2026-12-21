@@ -59,7 +59,7 @@ namespace Game.Runtime.Evil
             _introLog = new EvilIntroLog(store);
             _art = new EvilArt();
             _audio = new EvilAudio(audioHost);
-            _views = new EvilBubbleViews(parent, assets, _art);
+            _views = new EvilBubbleViews(parent, assets, _art, cameraRig.Camera);
 
             _game.Event += OnGameEvent;
         }

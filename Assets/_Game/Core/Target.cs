@@ -35,6 +35,12 @@ namespace Game.Core
 
         public bool IsEvil => Evil != null;
 
+        /// <summary>
+        /// What letting it escape costs: a life for every normal bubble, the type's penalty for evil ones. Overlapping
+        /// bubbles are tapped and drawn by this rank (life on top, then points, then nothing).
+        /// </summary>
+        public EscapePenalty EscapePenalty => IsEvil ? Evil.EscapePenalty : EscapePenalty.Life;
+
         /// <summary>Already popped, destroyed or escaped this tick; dropped from <see cref="VSTapGame.Targets"/> before the tick ends.</summary>
         public bool IsRemoved { get; internal set; }
 

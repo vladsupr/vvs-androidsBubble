@@ -38,14 +38,16 @@ namespace Game.Runtime.Rendering
 
         readonly RenderAssets _assets;
         readonly Transform _root;
+        readonly Camera _camera;
         readonly Dictionary<int, View> _active = new Dictionary<int, View>();
         readonly Stack<View> _free = new Stack<View>();
         readonly HashSet<int> _seen = new HashSet<int>();
         readonly List<int> _stale = new List<int>();
         Vector3 _lookTarget;
 
-        public TargetViews(Transform parent, RenderAssets assets)
+        public TargetViews(Transform parent, RenderAssets assets, Camera camera)
         {
+            _camera = camera;
             _assets = assets;
             _root = new GameObject("Targets").transform;
             _root.SetParent(parent, false);
@@ -114,8 +116,8 @@ namespace Game.Runtime.Rendering
             float diameter = target.CurrentRadius * 2f * appear;
 
             view.VisualRadius = target.CurrentRadius * appear;
-            view.Root.localPosition = position;
-            view.Root.localScale = new Vector3(diameter * wobble, diameter / wobble, diameter);
+            BubbleDepth.Place(view.Root, position, new Vector3(diameter * wobble, diameter / wobble, diameter), target.EscapePenalty,
+                _root.InverseTransformPoint(_camera.transform.position));
             view.Root.localRotation = Quaternion.Euler(
                 Mathf.Sin(time * 1.9f + view.Seed) * 10f,
                 Mathf.Sin(time * 1.3f + view.Seed * 2f) * 14f,

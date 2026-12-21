@@ -118,7 +118,7 @@ namespace Game.Runtime
 
             _renderAssets = new RenderAssets();
             _weather = new WeatherPresenter(_weatherDirector, transform, _cameraRig.Camera, _sfx);
-            _views = new TargetViews(transform, _renderAssets);
+            _views = new TargetViews(transform, _renderAssets, _cameraRig.Camera);
             _effects = new Effects(transform, _renderAssets);
             _glass = new FrostedGlass();
 

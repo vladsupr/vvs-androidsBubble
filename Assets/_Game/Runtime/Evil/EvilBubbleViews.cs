@@ -50,6 +50,7 @@ namespace Game.Runtime.Evil
         readonly RenderAssets _assets;
         readonly EvilArt _art;
         readonly Transform _root;
+        readonly Camera _camera;
         readonly Font _font;
         readonly Sprite _coin;
         readonly Dictionary<int, View> _active = new Dictionary<int, View>();
@@ -58,8 +59,9 @@ namespace Game.Runtime.Evil
         readonly List<int> _stale = new List<int>();
         Vector3 _lookTarget;
 
-        public EvilBubbleViews(Transform parent, RenderAssets assets, EvilArt art)
+        public EvilBubbleViews(Transform parent, RenderAssets assets, EvilArt art, Camera camera)
         {
+            _camera = camera;
             _assets = assets;
             _art = art;
             _font = UiFactory.GetFont();
@@ -144,8 +146,8 @@ namespace Game.Runtime.Evil
             diameter *= teleport;
 
             view.VisualRadius = diameter * 0.5f;
-            view.Root.localPosition = position;
-            view.Root.localScale = new Vector3(diameter * wobble, diameter / wobble, diameter);
+            BubbleDepth.Place(view.Root, position, new Vector3(diameter * wobble, diameter / wobble, diameter), target.EscapePenalty,
+                _root.InverseTransformPoint(_camera.transform.position));
             view.Root.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(time * 1.7f + view.Seed) * (state.Rage ? 10f : 6f));
 
             // Wraith: fades to 20% while phased out, and back.
