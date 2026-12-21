@@ -100,7 +100,9 @@ then go straight on to apply it in the same turn, without waiting for approval. 
 user's authorization to apply, even though the propose skill otherwise stops after planning. Stop after proposing
 and ask only when a decision is genuinely the user's: an ambiguity that changes scope or visible behaviour, a choice
 between real alternatives, or anything outward-facing or hard to undo. After applying, report which tasks still need
-the user (Play-mode or device checks); tick only what was verified. Archive only when the user asks.
+the user (Play-mode or device checks); tick only what was verified. Once the change compiles, commit and push it
+to `main` without asking, before any archiving. Archive only when the user asks, and commit and push the archive
+(moved change folder plus updated main specs) too.
 
 ## Git
 
