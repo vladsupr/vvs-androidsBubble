@@ -95,6 +95,13 @@ behaviour change, use the OpenSpec workflow: propose (`/openspec-propose`), appl
 (`/openspec-apply-change`), then archive (`/openspec-archive-change`). Skills are in `.claude/skills/` and
 `.agents/skills/`. Small fixes don't need a change proposal.
 
+**Propose and apply in one go by default.** When asked for a feature or behaviour change, create the proposal and
+then go straight on to apply it in the same turn, without waiting for approval. This standing instruction is the
+user's authorization to apply, even though the propose skill otherwise stops after planning. Stop after proposing
+and ask only when a decision is genuinely the user's: an ambiguity that changes scope or visible behaviour, a choice
+between real alternatives, or anything outward-facing or hard to undo. After applying, report which tasks still need
+the user (Play-mode or device checks); tick only what was verified. Archive only when the user asks.
+
 ## Git
 
 - Work directly on `main`: commit and push there. Create a branch or a pull request only when the user asks for one.
