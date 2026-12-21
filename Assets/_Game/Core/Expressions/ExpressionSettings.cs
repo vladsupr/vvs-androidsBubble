@@ -28,8 +28,8 @@ namespace Game.Core.Expressions
         public float GapMin = 10f;
         public float GapMax = 18f;
 
-        /// <summary>Only bubbles at least this old (seconds) make faces: fully popped in.</summary>
-        public float MinAge = 0.6f;
+        /// <summary>Only bubbles at most this old (seconds) make faces: the face starts as the bubble pops in.</summary>
+        public float MaxAge = 0.15f;
 
         /// <summary>Only bubbles at most this far through their life (0 to 1) make faces: not panicking before an escape.</summary>
         public float MaxProgress = 0.55f;
@@ -50,7 +50,7 @@ namespace Game.Core.Expressions
         {
             if (!(GapMin >= 0f)) throw new ArgumentOutOfRangeException(nameof(GapMin));
             if (!(GapMax >= GapMin)) throw new ArgumentOutOfRangeException(nameof(GapMax));
-            if (!(MinAge >= 0f)) throw new ArgumentOutOfRangeException(nameof(MinAge));
+            if (!(MaxAge >= 0f)) throw new ArgumentOutOfRangeException(nameof(MaxAge));
             if (!(MaxProgress >= 0f && MaxProgress <= 1f)) throw new ArgumentOutOfRangeException(nameof(MaxProgress));
             if (Entries == null || Entries.Length == 0) throw new ArgumentException("At least one expression is needed.", nameof(Entries));
 

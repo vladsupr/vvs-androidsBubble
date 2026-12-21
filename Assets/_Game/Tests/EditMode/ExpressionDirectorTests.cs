@@ -15,14 +15,14 @@ namespace Game.Tests
         /// <summary>A plain game (no evil bubbles at level 1) with up to <paramref name="maxTargets"/> regular bubbles.</summary>
         static VSTapGame Game(float lifetime = 1000f, int maxTargets = 5)
         {
-            var config = new GameConfig { TargetLifetime = lifetime, MaxTargets = maxTargets };
+            var config = new GameConfig { TargetLifetime = lifetime, MaxTargets = maxTargets, StartLives = 100000, MaxLives = 100000 };
             config.SpawnPace = new[] { new SpawnPaceCheckpoint(1, 2f) };
             return new VSTapGame(config, new SystemRandom(7), 9f, 12f);
         }
 
         static ExpressionSettings Fast(params ExpressionEntry[] entries)
         {
-            var settings = new ExpressionSettings { GapMin = 0f, GapMax = 0f, MinAge = 0f };
+            var settings = new ExpressionSettings { GapMin = 0f, GapMax = 0f, MaxAge = 1000f };
             if (entries.Length > 0) settings.Entries = entries;
             return settings;
         }
@@ -44,7 +44,7 @@ namespace Game.Tests
         [Test]
         public void NoTwoExpressionsStartWithinTenSeconds()
         {
-            var game = Game();
+            var game = Game(lifetime: 3f); // bubbles keep escaping, so new ones keep popping in
             var director = new ExpressionDirector(new ExpressionSettings(), new SystemRandom(3));
             var starts = new List<float>();
             bool wasActive = false;
@@ -71,10 +71,26 @@ namespace Game.Tests
             for (float t = 0f; t < 30f; t += Dt) director.Update(Dt, Array.Empty<Target>());
             Assume.That(director.ActiveTargetId, Is.EqualTo(-1));
 
-            for (int i = 0; i < 30; i++) game.Tick(Dt); // bubbles appear and grow up
+            for (int i = 0; i < 30 && director.ActiveTargetId < 0; i++)
+            {
+                game.Tick(Dt);
+                director.Update(Dt, game.Targets);
+            }
+
+            Assert.That(director.ActiveTargetId, Is.GreaterThanOrEqualTo(0), "starts on the first bubble to pop in");
+            var face = game.Targets.First(x => x.Id == director.ActiveTargetId);
+            Assert.That(face.Age, Is.LessThanOrEqualTo(new ExpressionSettings().MaxAge));
+        }
+
+        [Test]
+        public void BubblesAlreadyOnScreenWaitForANewOne()
+        {
+            var game = Game(maxTargets: 3);
+            for (int i = 0; i < 60; i++) game.Tick(Dt); // the screen fills up and stays full
+            var director = new ExpressionDirector(new ExpressionSettings { GapMin = 0f, GapMax = 0f }, new SystemRandom(3));
             director.Update(Dt, game.Targets);
 
-            Assert.That(director.ActiveTargetId, Is.GreaterThanOrEqualTo(0));
+            Assert.That(director.ActiveTargetId, Is.EqualTo(-1), "none of them is popping in");
         }
 
         [Test]
@@ -132,7 +148,7 @@ namespace Game.Tests
             Assert.That(director.TryGet(id + 1000, out _, out _), Is.False);
 
             director.Stop();
-            var settings = new ExpressionSettings { GapMin = 100f, GapMax = 100f, MinAge = 0f, Entries = new[] { new ExpressionEntry(ExpressionKeys.Smile, 1f, 1.6f) } };
+            var settings = new ExpressionSettings { GapMin = 100f, GapMax = 100f, MaxAge = 1000f, Entries = new[] { new ExpressionEntry(ExpressionKeys.Smile, 1f, 1.6f) } };
             var slow = new ExpressionDirector(settings, new SystemRandom(1));
             for (float t = 0f; t < 100f + Dt; t += Dt) slow.Update(Dt, game.Targets);
             Assume.That(slow.ActiveKey, Is.EqualTo(ExpressionKeys.Smile));
@@ -145,7 +161,7 @@ namespace Game.Tests
         {
             var game = Game();
             for (int i = 0; i < 20; i++) game.Tick(Dt);
-            var settings = new ExpressionSettings { GapMin = 10f, GapMax = 10f, MinAge = 0f };
+            var settings = new ExpressionSettings { GapMin = 10f, GapMax = 10f, MaxAge = 1000f };
             var director = new ExpressionDirector(settings, new SystemRandom(2));
             float t = 0f;
             while (director.ActiveTargetId < 0) { director.Update(Dt, game.Targets); t += Dt; }

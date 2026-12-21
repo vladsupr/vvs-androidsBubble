@@ -94,7 +94,7 @@ namespace Game.Core.Expressions
         }
 
         bool IsEligible(Target target) =>
-            !target.IsRemoved && !target.IsEvil && target.Age >= _settings.MinAge && target.Progress <= _settings.MaxProgress;
+            !target.IsRemoved && !target.IsEvil && target.Age <= _settings.MaxAge && target.Progress <= _settings.MaxProgress;
 
         static bool IsOnScreen(IReadOnlyList<Target> targets, int id)
         {

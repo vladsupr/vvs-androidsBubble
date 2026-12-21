@@ -20,8 +20,13 @@ random 10 to 18 seconds (configurable). Only one bubble SHALL show an expression
 - **THEN** the next expression starts as soon as one can
 
 ### Requirement: Who makes a face
-Only a regular bubble SHALL make an expression, chosen at random among those that have fully appeared and are not
-close to escaping. Evil bubbles SHALL never make one.
+Only a regular bubble SHALL make an expression, and only one that is just popping in: when the wait is over, the face
+SHALL start on the next regular bubble to appear, within its first moments on screen (0.15 s, configurable). Evil
+bubbles SHALL never make one.
+
+#### Scenario: Face as the bubble pops in
+- **WHEN** the wait is over and a new regular bubble appears
+- **THEN** its expression starts as it pops in
 
 #### Scenario: Only evil bubbles on screen
 - **WHEN** the wait is over and only evil bubbles are on screen
