@@ -47,8 +47,8 @@ namespace Game.Core
 
         /// <summary>
         /// Pops needed to go from level n to n + 1 are <c>LevelStepBase + LevelStepGrowth * n</c> (9, 11, 13, ...).
-        /// Tuned with <see cref="SpawnPace"/> so a player popping ~85% of bubbles spends ~21-23 s per level:
-        /// level 15 at about 5 minutes, level 28 at about 10. There is no maximum level.
+        /// With <see cref="SpawnPace"/>, a player popping ~85% of bubbles is at about level 12 after 5 minutes,
+        /// level 29 (2 bubbles/s) at about 15 and level 55 (full speed) at about 33. There is no maximum level.
         /// </summary>
         public int LevelStepBase = 7;
         public int LevelStepGrowth = 2;
@@ -60,8 +60,8 @@ namespace Game.Core
         public SpawnPaceCheckpoint[] SpawnPace =
         {
             new SpawnPaceCheckpoint(1, 0.5f),   // gentle start: one target every 2 s
-            new SpawnPaceCheckpoint(15, 2f),    // about 5 minutes for a typical player
-            new SpawnPaceCheckpoint(28, 3f),    // about 10 minutes; never faster after this
+            new SpawnPaceCheckpoint(29, 2f),    // about 15 minutes for a typical player
+            new SpawnPaceCheckpoint(55, 3f),    // about 33 minutes; never faster after this
         };
 
         /// <summary>Praise phrases in rising order of excitement; the index is the tier's rank.</summary>

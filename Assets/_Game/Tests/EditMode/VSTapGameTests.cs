@@ -140,10 +140,10 @@ namespace Game.Tests
         }
 
         [TestCase(1, 0.5f)]    // start: one target every 2 s
-        [TestCase(8, 1.25f)]   // halfway to level 15: linear in rate
-        [TestCase(15, 2f)]     // about 5 minutes for a typical player
-        [TestCase(28, 3f)]     // about 10 minutes
-        [TestCase(40, 3f)]     // capped: never faster after level 28
+        [TestCase(15, 1.25f)]  // halfway to level 29: linear in rate
+        [TestCase(29, 2f)]     // about 15 minutes for a typical player
+        [TestCase(55, 3f)]     // about 33 minutes
+        [TestCase(70, 3f)]     // capped: never faster after level 55
         public void SpawnPace_FollowsDefaultLevelCheckpoints(int level, float expectedPerSecond)
         {
             var game = GameAtLevel(level);
@@ -166,7 +166,7 @@ namespace Game.Tests
         public void SpawnPace_RestartGoesBackToTheSlowestPace()
         {
             var game = GameAtLevel(20);
-            Assume.That(game.CurrentSpawnRate, Is.GreaterThan(2f));
+            Assume.That(game.CurrentSpawnRate, Is.GreaterThan(1f));
 
             game.Restart();
 
@@ -308,7 +308,7 @@ namespace Game.Tests
         }
 
         [Test]
-        public void Levels_TypicalFiveMinuteRunReachesAboutLevelFifteen()
+        public void Levels_TypicalFiveMinuteRunReachesAboutLevelTwelve()
         {
             // A typical player: pops 6 of every 7 bubbles as soon as they appear and lets the 7th expire.
             var game = CreateGame(new GameConfig { StartLives = 1000000 });
@@ -321,7 +321,7 @@ namespace Game.Tests
             }
 
             Assert.That(game.IsGameOver, Is.False);
-            Assert.That(game.Level, Is.InRange(13, 17));
+            Assert.That(game.Level, Is.InRange(10, 14));
         }
 
         [Test]

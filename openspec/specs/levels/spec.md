@@ -29,14 +29,14 @@ maximum level.
 - **WHEN** the player keeps popping bubbles past level 28
 - **THEN** the level keeps rising
 
-### Requirement: A typical run reaches level 15 at about five minutes
-The level steps SHALL be tuned so that a player who pops about 85% of the bubbles reaches level 15 at about
-5 minutes of play (between 4 and 6 minutes).
+### Requirement: A typical run reaches about level 12 at five minutes
+The level steps and the spawn pace SHALL be tuned so that a player who pops about 85% of the bubbles is at about
+level 12 after 5 minutes of play.
 
 #### Scenario: Simulated typical run
 - **WHEN** a run is played for 5 minutes popping 6 of every 7 bubbles and letting the rest expire, with lives
   never running out
-- **THEN** the level is between 13 and 17
+- **THEN** the level is between 10 and 14
 
 ### Requirement: A new run starts at level 1
 Starting a run SHALL reset the level and the pops counted towards it.
