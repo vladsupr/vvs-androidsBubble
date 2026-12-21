@@ -100,9 +100,13 @@ then go straight on to apply it in the same turn, without waiting for approval. 
 user's authorization to apply, even though the propose skill otherwise stops after planning. Stop after proposing
 and ask only when a decision is genuinely the user's: an ambiguity that changes scope or visible behaviour, a choice
 between real alternatives, or anything outward-facing or hard to undo. After applying, report which tasks still need
-the user (Play-mode or device checks); tick only what was verified. Once the change compiles, commit and push it
-to `main` without asking, before any archiving. Archive only when the user asks, and commit and push the archive
-(moved change folder plus updated main specs) too.
+the user (Play-mode or device checks); tick only what was verified.
+
+**Archive before you commit and push.** An unarchived change must never reach the remote. When asked to commit and
+push work that includes an OpenSpec change, first archive it with `/openspec-archive-change`: sync its delta specs
+into `openspec/specs/` and move it to `openspec/changes/archive/`. Then commit and push the code, the archived change
+and the updated main specs together. Tasks the user hasn't verified yet stay unticked in the archived `tasks.md`;
+list them in your reply.
 
 ## Git
 
