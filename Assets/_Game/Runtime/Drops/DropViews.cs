@@ -7,7 +7,7 @@ namespace Game.Runtime.Drops
 {
     /// <summary>
     /// Pooled world views for <see cref="Drop"/>s: during the warning, a glow over the drop's column at the top of the
-    /// play area; while falling, a small blinking gold heart with a halo and a short trail of sparkles. Views follow
+    /// play area; while falling, a small blinking heart (red for the health drop) with a halo and a short trail of sparkles. Views follow
     /// the game's drop list each frame. A drop that leaves the list after being collected is hidden at once
     /// (<see cref="Collect"/>), and any other drop fades out quickly. Nothing is allocated per frame once warmed up.
     /// </summary>
@@ -19,7 +19,6 @@ namespace Game.Runtime.Drops
         const int TrailLength = 7;
         const float TrailInterval = 0.045f;  // seconds between sparkles
         const float TrailLife = 0.32f;
-        const float BlinkHz = 7f;
         const float HaloPulseHz = 1.6f;
         const float MissFade = 0.25f;
 
@@ -29,6 +28,8 @@ namespace Game.Runtime.Drops
             public Sprite Icon;
             public Color Body;      // the icon's colour between blinks
             public Color Blink;     // the colour at the bright end of a blink
+            public float BlinkHz;   // full Body → Blink → Body cycles per second
+            public bool Smooth;     // an even colour shift; otherwise a short bright flash
             public Color Halo;
             public Color Warning;   // the top glow
         }
@@ -67,14 +68,27 @@ namespace Game.Runtime.Drops
 
             // Unknown keys get a plain gold disc, so a new kind is visible before it has its own art.
             _fallback = GoldLook(ProceduralSprites.CreateCircle());
-            _looks["drop.health"] = GoldLook(ProceduralSprites.CreateHeart());
+            _looks["drop.health"] = RedHeartLook(ProceduralSprites.CreateHeart());
         }
+
+        /// <summary>The health drop: red like the HUD hearts, so it reads as "a life" at a glance.</summary>
+        static Look RedHeartLook(Sprite icon) => new Look
+        {
+            Icon = icon,
+            Body = new Color(1f, 0.16f, 0.24f),
+            Blink = new Color(1f, 0.55f, 0.18f), // a yellowish red: a slow, even shift, not a flash
+            BlinkHz = 1.2f,
+            Smooth = true,
+            Halo = new Color(1f, 0.25f, 0.3f, 0.6f),
+            Warning = new Color(1f, 0.2f, 0.25f, 0.75f),
+        };
 
         static Look GoldLook(Sprite icon) => new Look
         {
             Icon = icon,
             Body = new Color(1f, 0.78f, 0.18f),
             Blink = new Color(1f, 0.97f, 0.75f),
+            BlinkHz = 7f,
             Halo = new Color(1f, 0.85f, 0.3f, 0.55f),
             Warning = new Color(1f, 0.86f, 0.35f, 0.75f),
         };
@@ -176,8 +190,8 @@ namespace Game.Runtime.Drops
             view.Halo.enabled = falling;
             if (falling)
             {
-                float blink = 0.5f + 0.5f * Mathf.Sin((view.Age + view.Phase) * 2f * Mathf.PI * BlinkHz);
-                var body = Color.Lerp(look.Body, look.Blink, blink * blink);
+                float blink = 0.5f + 0.5f * Mathf.Sin((view.Age + view.Phase) * 2f * Mathf.PI * look.BlinkHz);
+                var body = Color.Lerp(look.Body, look.Blink, look.Smooth ? blink : blink * blink);
                 SetColor(view.Icon, body, fade);
 
                 float pulse = 0.5f + 0.5f * Mathf.Sin((view.Age + view.Phase) * 2f * Mathf.PI * HaloPulseHz);

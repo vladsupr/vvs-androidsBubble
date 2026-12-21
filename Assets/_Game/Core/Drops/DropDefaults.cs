@@ -26,11 +26,11 @@ namespace Game.Core.Drops
             new DropDefinition
             {
                 Id = Health, Name = "Health",
-                Size = 0.4f, FallSpeed = 0.5f, WarningSeconds = 1f,
+                Size = 0.5f, FallSpeed = 0.5f, WarningSeconds = 1f,
                 VisualKey = "drop.health", AudioKey = "drop.health",
-                // Fewer lives, more hearts: on average every 30 s at 1 life ... 150 s at 4; never at 5 (the maximum).
-                Rule = new BehaviorSpec("livesPaced").With("meanAt1", 30f).With("meanAt2", 60f).With("meanAt3", 90f)
-                    .With("meanAt4", 150f).With("jitter", 0.5f),
+                // Fewer lives, more hearts: on average every 20 s at 1 life ... 90 s at 4; never at 5 (the maximum).
+                Rule = new BehaviorSpec("livesPaced").With("meanAt1", 20f).With("meanAt2", 40f).With("meanAt3", 60f)
+                    .With("meanAt4", 90f).With("jitter", 0.5f),
                 Effect = new BehaviorSpec("gainLife").With("count", 1f),
             },
         };

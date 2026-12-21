@@ -85,7 +85,7 @@ namespace Game.Tests
             var registry = DropRegistry.CreateDefault(new DropSettings());
             var health = registry.Get(DropDefaults.Health);
 
-            Assert.That(health.Size, Is.EqualTo(0.4f));
+            Assert.That(health.Size, Is.EqualTo(0.5f));
             Assert.That(health.WarningSeconds, Is.EqualTo(1f));
             Assert.That(registry.CreateRule(health), Is.InstanceOf<LivesPacedRule>());
             Assert.That(registry.CreateEffect(health), Is.InstanceOf<GainLifeEffect>());
@@ -127,7 +127,7 @@ namespace Game.Tests
             Assert.That(drop.State, Is.EqualTo(DropState.Warning));
             Assert.That(drop.X, Is.EqualTo(AreaWidth * 0.5f).Within(1e-4f));
             Assert.That(drop.Y, Is.EqualTo(AreaHeight - drop.Radius).Within(1e-4f), "at the top");
-            Assert.That(drop.Radius, Is.EqualTo(0.4f * game.Config.TargetRadius).Within(1e-4f), "well under a bubble");
+            Assert.That(drop.Radius, Is.EqualTo(0.5f * game.Config.TargetRadius).Within(1e-4f), "well under a bubble");
 
             Run(game, 0.98f);
             Assert.That(drop.State, Is.EqualTo(DropState.Warning));
@@ -252,10 +252,10 @@ namespace Game.Tests
 
         // ---- Pacing --------------------------------------------------------------------------------
 
-        [TestCase(1, 30f)]
-        [TestCase(2, 60f)]
-        [TestCase(3, 90f)]
-        [TestCase(4, 150f)]
+        [TestCase(1, 20f)]
+        [TestCase(2, 40f)]
+        [TestCase(3, 60f)]
+        [TestCase(4, 90f)]
         public void Pacing_AverageSpacingFollowsTheLives(int lives, float mean)
         {
             var game = CreateGame(lives: lives, dropRandom: new SystemRandom(lives * 31));
@@ -270,12 +270,12 @@ namespace Game.Tests
         }
 
         [Test]
-        public void Pacing_TheFirstDropAtThreeLivesComesAfterNinetySecondsOnAverage()
+        public void Pacing_TheFirstDropAtThreeLivesComesAfterSixtySecondsOnAverage()
         {
             var game = CreateGame(lives: 3); // threshold exactly 1
             var events = Record(game);
 
-            Run(game, 89.5f, 0.25f);
+            Run(game, 59.5f, 0.25f);
             Assert.That(events.Any(e => e.Kind == GameEventKind.DropIncoming), Is.False);
             Run(game, 1f, 0.25f);
             Assert.That(events.Count(e => e.Kind == GameEventKind.DropIncoming), Is.EqualTo(1));
@@ -296,23 +296,23 @@ namespace Game.Tests
             var context = new FakeContext { Lives = 1 }; // threshold exactly 1
             rule.Reset(context);
 
-            Assert.That(rule.Update(context, 15f), Is.False); // halfway at 30 s per drop
+            Assert.That(rule.Update(context, 10f), Is.False); // halfway at 20 s per drop
 
-            context.Lives = 2; // 60 s per drop: the other half takes 30 s
-            Assert.That(rule.Update(context, 29.9f), Is.False);
+            context.Lives = 2; // 40 s per drop: the other half takes 20 s
+            Assert.That(rule.Update(context, 19.9f), Is.False);
             Assert.That(rule.Update(context, 0.2f), Is.True);
         }
 
         [Test]
         public void Pacing_HoldsADueDropUntilThePreviousOneIsGone()
         {
-            // A drop due every 30 s exactly, but each one warned for 40 s: the second must wait for the first.
+            // A drop due every 20 s exactly, but each one warned for 40 s: the second must wait for the first.
             var game = CreateGame(lives: 1, configure: c => c.Drops.Types[0].WarningSeconds = 40f);
             var events = Record(game);
             game.ForceDrop(DropDefaults.Health);
             var first = game.Drops.Single();
 
-            Run(game, 35f, 0.25f); // the rule came due at 30 s
+            Run(game, 35f, 0.25f); // the rule came due at 20 s
             Assert.That(game.Drops, Is.EquivalentTo(new[] { first }), "at most one at a time");
 
             Run(game, 7.5f, 0.25f); // the first fell (40 s warning + 2 s) and was missed
