@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Expressions;
 using Game.Core.Weather;
 using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
 using Game.Runtime.Drops;
 using Game.Runtime.Evil;
+using Game.Runtime.Expressions;
 using Game.Runtime.Platform;
 using Game.Runtime.Rendering;
 using Game.Runtime.UI;
@@ -58,6 +60,8 @@ namespace Game.Runtime
         Effects _effects;
         WeatherDirector _weatherDirector;
         WeatherPresenter _weather;
+        ExpressionDirector _expressions;
+        ExpressionArt _expressionArt;
         ProceduralSfx _sfx;
         AccoladeSystem _accolades;
         AccoladePresenter _accoladePresenter;
@@ -118,7 +122,10 @@ namespace Game.Runtime
 
             _renderAssets = new RenderAssets();
             _weather = new WeatherPresenter(_weatherDirector, transform, _cameraRig.Camera, _sfx);
-            _views = new TargetViews(transform, _renderAssets, _cameraRig.Camera);
+            // Now and then a regular bubble makes a face (blink, smile, yawn...): purely cosmetic, its own random stream.
+            _expressions = new ExpressionDirector(_game.Config.Expressions, new SystemRandom(unchecked(seed * 104729 + 7)));
+            _expressionArt = new ExpressionArt();
+            _views = new TargetViews(transform, _renderAssets, _cameraRig.Camera, _expressions, BubbleExpressions.CreateDefault(_expressionArt));
             _effects = new Effects(transform, _renderAssets);
             _glass = new FrostedGlass();
 
@@ -185,6 +192,7 @@ namespace Game.Runtime
             _evil?.Dispose();
             _drops?.Dispose();
             _weather?.Dispose();
+            _expressionArt?.Dispose();
             SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
             _renderAssets?.Dispose();
             _sfx?.Dispose();
@@ -217,6 +225,7 @@ namespace Game.Runtime
                     break;
             }
 
+            _expressions.Update(dt, _game.Targets); // scaled: freezes while paused
             _views.Sync(_game.Targets, _areaOrigin, Time.time);
             _evil.Update(_areaOrigin, Time.time, dt);
             _drops.Update(_areaOrigin, dt);
@@ -247,6 +256,7 @@ namespace Game.Runtime
             SetFrozen(false);
             _phase = Phase.MainMenu;
             _game.Restart(); // clears any leftover targets
+            _expressions.Stop();
             _ui.SpawnFlashes.Clear(); // e.g. frozen mid-fade when quitting from the pause screen
             _ui.Popups.Clear();
             _accoladePresenter.Clear();
@@ -306,6 +316,7 @@ namespace Game.Runtime
             SetFrozen(false);
             _phase = Phase.Playing;
             _game.Restart();
+            _expressions.Stop();
             _accoladePresenter.Clear();
             _evil.Clear();
             _drops.Clear();

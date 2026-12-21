@@ -84,6 +84,11 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
   Drops use their own random stream, so they never change the bubble sequence. The look is picked by `VisualKey` in
   `Runtime/Drops/DropViews`, and `DropPresenter` reacts to the drop events. Specs: `openspec/specs/drops` and
   `drop-presentation`.
+- **Bubble expressions:** now and then a regular bubble makes a face (blink, smile, grin, yawn...).
+  `Core/Expressions/ExpressionDirector` decides when and which (one at a time, 10–18 s from one start to the next, all in
+  `ExpressionSettings`). Each look is an `IBubbleExpression` in `Runtime/Expressions`, registered by key in
+  `BubbleExpressions.CreateDefault`; it writes a `FacePose` that `TargetViews` applies. A new expression is a key in
+  `ExpressionKeys`, an `ExpressionEntry` and one look class. Spec: `openspec/specs/bubble-expressions`.
 - **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single

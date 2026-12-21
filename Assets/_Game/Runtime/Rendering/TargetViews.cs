@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Expressions;
+using Game.Runtime.Expressions;
 using UnityEngine;
 
 namespace Game.Runtime.Rendering
@@ -13,7 +15,8 @@ namespace Game.Runtime.Rendering
 
     /// <summary>
     /// Pooled 3D "creatures" mirroring <see cref="VSTapGame.Targets"/>: a lit sphere with googly eyes
-    /// that follow the last tap, a bouncy spawn, idle wobble, and panic shaking before expiring.
+    /// that follow the last tap, a bouncy spawn, idle wobble, and panic shaking before expiring. Now and then one of them
+    /// makes a face (<see cref="ExpressionDirector"/> decides when, <see cref="BubbleExpressions"/> how it looks).
     /// Evil bubbles are skipped: <see cref="Game.Runtime.Evil.EvilBubbleViews"/> draws those.
     /// </summary>
     public sealed class TargetViews
@@ -24,13 +27,18 @@ namespace Game.Runtime.Rendering
         // Face layout in the unit sphere's local space (radius 0.5, camera looks along +z).
         const float EyeX = 0.17f, EyeY = 0.12f, EyeZ = -0.36f, EyeScale = 0.3f;
         const float PupilZ = -0.5f, PupilScale = 0.15f, PupilTravel = 0.05f;
+        const float MouthY = -0.13f, MouthZ = -0.56f;
+        const float ClosedEye = 0.08f; // a shut eye keeps this much of its height: a thin lid line
 
         sealed class View
         {
             public Transform Root;
             public MeshRenderer Body;
+            public Transform EyeLeft;
+            public Transform EyeRight;
             public Transform PupilLeft;
             public Transform PupilRight;
+            public SpriteRenderer Mouth;
             public Color Color;
             public float Seed;
             public float VisualRadius;
@@ -39,14 +47,18 @@ namespace Game.Runtime.Rendering
         readonly RenderAssets _assets;
         readonly Transform _root;
         readonly Camera _camera;
+        readonly ExpressionDirector _expressions;
+        readonly BubbleExpressions _looks;
         readonly Dictionary<int, View> _active = new Dictionary<int, View>();
         readonly Stack<View> _free = new Stack<View>();
         readonly HashSet<int> _seen = new HashSet<int>();
         readonly List<int> _stale = new List<int>();
         Vector3 _lookTarget;
 
-        public TargetViews(Transform parent, RenderAssets assets, Camera camera)
+        public TargetViews(Transform parent, RenderAssets assets, Camera camera, ExpressionDirector expressions, BubbleExpressions looks)
         {
+            _expressions = expressions;
+            _looks = looks;
             _camera = camera;
             _assets = assets;
             _root = new GameObject("Targets").transform;
@@ -115,26 +127,51 @@ namespace Game.Runtime.Rendering
             float wobble = 1f + (0.05f + 0.12f * panic) * Mathf.Sin(time * (8f + 14f * panic) + view.Seed);
             float diameter = target.CurrentRadius * 2f * appear;
 
+            var pose = FacePose.Neutral;
+            if (_expressions.TryGet(target.Id, out string key, out float t) && _looks.TryGet(key, out var look)) look.Pose(ref pose, t, view.Seed);
+
             view.VisualRadius = target.CurrentRadius * appear;
-            BubbleDepth.Place(view.Root, position, new Vector3(diameter * wobble, diameter / wobble, diameter), target.EscapePenalty,
-                _root.InverseTransformPoint(_camera.transform.position));
+            float stretch = Mathf.Max(0.5f, pose.Stretch);
+            var scale = new Vector3(diameter * wobble / Mathf.Sqrt(stretch), diameter / wobble * stretch, diameter);
+            BubbleDepth.Place(view.Root, position, scale, target.EscapePenalty, _root.InverseTransformPoint(_camera.transform.position));
             view.Root.localRotation = Quaternion.Euler(
                 Mathf.Sin(time * 1.9f + view.Seed) * 10f,
                 Mathf.Sin(time * 1.3f + view.Seed * 2f) * 14f,
-                Mathf.Sin(time * (2f + 10f * panic) + view.Seed) * (4f + 10f * panic));
+                Mathf.Sin(time * (2f + 10f * panic) + view.Seed) * (4f + 10f * panic) + pose.Tilt);
 
             // Googly eyes: look at the last tap, jitter nervously when in danger.
-            Vector2 look = _lookTarget - position;
-            look = look.sqrMagnitude > 1e-4f ? look.normalized * PupilTravel : Vector2.zero;
-            if (panic > 0f) look += Random.insideUnitCircle * (PupilTravel * 0.6f * panic);
-            view.PupilLeft.localPosition = new Vector3(-EyeX + look.x, EyeY + look.y, PupilZ);
-            view.PupilRight.localPosition = new Vector3(EyeX + look.x, EyeY + look.y, PupilZ);
+            Vector2 gaze = _lookTarget - position;
+            gaze = gaze.sqrMagnitude > 1e-4f ? gaze.normalized * PupilTravel : Vector2.zero;
+            if (panic > 0f) gaze += Random.insideUnitCircle * (PupilTravel * 0.6f * panic);
+            gaze = Vector2.Lerp(gaze, pose.PupilOffset, Mathf.Clamp01(pose.PupilOverride));
+            PoseEye(view.EyeLeft, view.PupilLeft, -EyeX, pose.EyeOpenLeft, pose, gaze);
+            PoseEye(view.EyeRight, view.PupilRight, EyeX, pose.EyeOpenRight, pose, gaze);
+
+            bool mouth = pose.Mouth != null && pose.MouthSize.x > 0.01f && pose.MouthSize.y > 0.01f;
+            view.Mouth.enabled = mouth;
+            if (mouth)
+            {
+                view.Mouth.sprite = pose.Mouth;
+                view.Mouth.transform.localPosition = new Vector3(0f, MouthY - pose.MouthDrop, MouthZ);
+                view.Mouth.transform.localScale = new Vector3(pose.MouthSize.x, pose.MouthSize.y, 1f);
+            }
 
             if (panic > 0f)
             {
                 float blink = Mathf.PingPong(time * 6f, 1f) * panic;
                 _assets.SetColor(view.Body, Color.Lerp(view.Color, Color.white, blink * 0.6f));
             }
+        }
+
+        /// <summary>An eye that can close (squashed to a lid line) and widen; its pupil follows the gaze.</summary>
+        static void PoseEye(Transform eye, Transform pupil, float x, float open, in FacePose pose, Vector2 gaze)
+        {
+            float openness = Mathf.Lerp(ClosedEye, 1f, Mathf.Clamp01(open));
+            float size = EyeScale * pose.EyeWiden;
+            eye.localScale = new Vector3(size, size * openness, size);
+            float pupilSize = PupilScale * pose.PupilScale * pose.EyeWiden;
+            pupil.localScale = new Vector3(pupilSize, pupilSize * openness, pupilSize);
+            pupil.localPosition = new Vector3(x + gaze.x, EyeY + gaze.y * openness, PupilZ);
         }
 
         View Rent()
@@ -155,18 +192,23 @@ namespace Game.Runtime.Rendering
                 Body = _assets.CreatePiece(root, "Body", _assets.Sphere, Color.white),
             };
 
-            CreateEye(root, -EyeX);
-            CreateEye(root, EyeX);
+            view.EyeLeft = CreateEye(root, -EyeX);
+            view.EyeRight = CreateEye(root, EyeX);
             view.PupilLeft = CreatePupil(root, -EyeX);
             view.PupilRight = CreatePupil(root, EyeX);
+
+            view.Mouth = new GameObject("Mouth").AddComponent<SpriteRenderer>();
+            view.Mouth.transform.SetParent(root, false);
+            view.Mouth.enabled = false;
             return view;
         }
 
-        void CreateEye(Transform root, float x)
+        Transform CreateEye(Transform root, float x)
         {
             var eye = _assets.CreatePiece(root, "Eye", _assets.Sphere, Color.white).transform;
             eye.localPosition = new Vector3(x, EyeY, EyeZ);
             eye.localScale = Vector3.one * EyeScale;
+            return eye;
         }
 
         Transform CreatePupil(Transform root, float x)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Runtime.Rendering;
 using Game.Runtime.UI;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -147,7 +148,7 @@ namespace Game.Runtime.Evil
 
         // ---- Faces (coordinates in body radii: the body circle has radius 1, y points up) ----------
 
-        static void DrawImp(Painter p)
+        static void DrawImp(VectorPainter p)
         {
             Color horn = new Color(0.28f, 0.03f, 0.03f);
 
@@ -174,7 +175,7 @@ namespace Game.Runtime.Evil
             p.Triangle(0.3f, -0.42f, 0.16f, -0.47f, 0.25f, -0.62f, White);
         }
 
-        static void DrawWraith(Painter p)
+        static void DrawWraith(VectorPainter p)
         {
             Color mist = new Color(0.86f, 0.9f, 1f, 0.92f);
 
@@ -193,7 +194,7 @@ namespace Game.Runtime.Evil
             p.Ellipse(0f, -0.4f, 0.15f, 0.22f, 0f, Black);
         }
 
-        static void DrawHydra(Painter p)
+        static void DrawHydra(VectorPainter p)
         {
             // Three serpent necks rising out of the body, each ending in a head.
             DrawSerpentNeck(p, -0.45f, 0.55f, -0.85f, 1.15f);
@@ -213,10 +214,10 @@ namespace Game.Runtime.Evil
             }
         }
 
-        static void DrawSerpentNeck(Painter p, float x0, float y0, float x1, float y1) =>
+        static void DrawSerpentNeck(VectorPainter p, float x0, float y0, float x1, float y1) =>
             p.Line(x0, y0, x1, y1, 0.24f, new Color(0.17f, 0.4f, 0.16f));
 
-        static void DrawSerpentHead(Painter p, float x, float y, float size)
+        static void DrawSerpentHead(VectorPainter p, float x, float y, float size)
         {
             float s = size / 0.3f;
             p.Line(x, y - 0.22f * s, x - 0.06f * s, y - 0.4f * s, 0.035f * s, new Color(0.9f, 0.1f, 0.15f)); // forked tongue
@@ -228,7 +229,7 @@ namespace Game.Runtime.Evil
             p.Ellipse(x + 0.12f * s, y + 0.06f * s, 0.02f * s, 0.055f * s, 0f, Black);
         }
 
-        static void DrawMiniHydra(Painter p)
+        static void DrawMiniHydra(VectorPainter p)
         {
             // A single little serpent: spiky crest, slit eyes and a forked tongue on the body itself.
             Color crest = new Color(0.17f, 0.4f, 0.16f);
@@ -245,7 +246,7 @@ namespace Game.Runtime.Evil
             p.Line(0f, -0.7f, 0.14f, -0.95f, 0.07f, tongue);
         }
 
-        static void DrawHellbomb(Painter p)
+        static void DrawHellbomb(VectorPainter p)
         {
             // Fuse with a spark on top.
             p.Line(0.3f, 0.85f, 0.42f, 1.15f, 0.12f, new Color(0.35f, 0.25f, 0.15f));
@@ -268,7 +269,7 @@ namespace Game.Runtime.Evil
             DrawJagged(p, new[] { -0.2f, -0.98f, -0.1f, -0.72f, -0.28f, -0.6f }, 0.05f, Ember);
         }
 
-        static void DrawWatcherEye(Painter p)
+        static void DrawWatcherEye(VectorPainter p)
         {
             // A big bloodshot eyeball filling most of the body; the iris is a separate sprite that moves.
             p.Disc(0f, 0f, 0.84f, new Color(0.35f, 0.05f, 0.1f));
@@ -287,7 +288,7 @@ namespace Game.Runtime.Evil
             p.Arc(0f, -0.35f, 1.15f, 0.12f, 50f, 130f, Black);
         }
 
-        static void DrawWatcherPupil(Painter p)
+        static void DrawWatcherPupil(VectorPainter p)
         {
             p.Disc(0f, 0f, 0.36f, new Color(0.75f, 0.12f, 0.05f));
             p.Disc(0f, 0f, 0.27f, new Color(0.95f, 0.45f, 0.08f));
@@ -295,7 +296,7 @@ namespace Game.Runtime.Evil
             p.Disc(0.09f, 0.1f, 0.05f, White);
         }
 
-        static void DrawLucifer(Painter p)
+        static void DrawLucifer(VectorPainter p)
         {
             Color horn = new Color(0.13f, 0.07f, 0.07f);
 
@@ -325,7 +326,7 @@ namespace Game.Runtime.Evil
             p.Triangle(-0.2f, -0.68f, 0.2f, -0.68f, 0f, -1.25f, Black);
         }
 
-        static void DrawCurledHorn(Painter p, float side, Color color)
+        static void DrawCurledHorn(VectorPainter p, float side, Color color)
         {
             // From the top of the head up and outwards, then curling back down and in.
             const int steps = 40;
@@ -341,7 +342,7 @@ namespace Game.Runtime.Evil
             }
         }
 
-        static void DrawCracks(Painter p)
+        static void DrawCracks(VectorPainter p)
         {
             Color crack = new Color(0.92f, 0.82f, 1f, 0.95f);
             DrawJagged(p, new[] { 0.05f, 0.95f, -0.1f, 0.55f, 0.12f, 0.3f, -0.05f, 0f, 0.15f, -0.3f }, 0.06f, crack);
@@ -351,7 +352,7 @@ namespace Game.Runtime.Evil
         }
 
         /// <summary>A polyline through x0,y0,x1,y1,...</summary>
-        static void DrawJagged(Painter p, float[] points, float thickness, Color color)
+        static void DrawJagged(VectorPainter p, float[] points, float thickness, Color color)
         {
             for (int i = 0; i + 3 < points.Length; i += 2)
                 p.Line(points[i], points[i + 1], points[i + 2], points[i + 3], thickness, color);
@@ -365,148 +366,11 @@ namespace Game.Runtime.Evil
             return sprite;
         }
 
-        Sprite Create(string name, int size, float extent, Action<Painter> draw)
+        Sprite Create(string name, int size, float extent, Action<VectorPainter> draw)
         {
-            var painter = new Painter(size, extent);
+            var painter = new VectorPainter(size, extent);
             draw(painter);
             return Track(painter.ToSprite(name));
-        }
-
-        /// <summary>
-        /// Tiny anti-aliased vector painter. Shapes are given in units where the texture spans [-extent, extent];
-        /// each shape is a signed-distance function, composited "over" the pixels drawn before it.
-        /// </summary>
-        sealed class Painter
-        {
-            readonly int _size;
-            readonly float _extent;
-            readonly float _pixelsPerUnit;
-            readonly Color[] _pixels;
-
-            public Painter(int size, float extent)
-            {
-                _size = size;
-                _extent = extent;
-                _pixelsPerUnit = size / (2f * extent);
-                _pixels = new Color[size * size];
-            }
-
-            public void Disc(float cx, float cy, float r, Color color) =>
-                Shape(cx - r, cy - r, cx + r, cy + r, color, (x, y) => Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r);
-
-            public void Ellipse(float cx, float cy, float rx, float ry, float degrees, Color color)
-            {
-                float a = degrees * Mathf.Deg2Rad, cos = Mathf.Cos(a), sin = Mathf.Sin(a);
-                float reach = Mathf.Max(rx, ry);
-                float minR = Mathf.Min(rx, ry);
-                Shape(cx - reach, cy - reach, cx + reach, cy + reach, color, (x, y) =>
-                {
-                    float dx = x - cx, dy = y - cy;
-                    float u = (dx * cos + dy * sin) / rx, v = (-dx * sin + dy * cos) / ry;
-                    return (Mathf.Sqrt(u * u + v * v) - 1f) * minR;
-                });
-            }
-
-            public void Line(float x0, float y0, float x1, float y1, float thickness, Color color)
-            {
-                float h = thickness * 0.5f;
-                float bx = x1 - x0, by = y1 - y0, lengthSq = Mathf.Max(1e-8f, bx * bx + by * by);
-                Shape(Mathf.Min(x0, x1) - h, Mathf.Min(y0, y1) - h, Mathf.Max(x0, x1) + h, Mathf.Max(y0, y1) + h, color, (x, y) =>
-                {
-                    float px = x - x0, py = y - y0;
-                    float t = Mathf.Clamp01((px * bx + py * by) / lengthSq);
-                    float dx = px - bx * t, dy = py - by * t;
-                    return Mathf.Sqrt(dx * dx + dy * dy) - h;
-                });
-            }
-
-            public void Triangle(float ax, float ay, float bx, float by, float cx, float cy, Color color)
-            {
-                // Make the winding counter-clockwise so "inside" is to the left of every edge.
-                if ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax) < 0f)
-                {
-                    (bx, cx) = (cx, bx);
-                    (by, cy) = (cy, by);
-                }
-
-                Shape(Mathf.Min(ax, Mathf.Min(bx, cx)), Mathf.Min(ay, Mathf.Min(by, cy)),
-                    Mathf.Max(ax, Mathf.Max(bx, cx)), Mathf.Max(ay, Mathf.Max(by, cy)), color, (x, y) =>
-                        Mathf.Max(EdgeDistance(x, y, ax, ay, bx, by),
-                            Mathf.Max(EdgeDistance(x, y, bx, by, cx, cy), EdgeDistance(x, y, cx, cy, ax, ay))));
-            }
-
-            /// <summary>Part of a ring, counter-clockwise from <paramref name="fromDegrees"/> to <paramref name="toDegrees"/>.</summary>
-            public void Arc(float cx, float cy, float r, float thickness, float fromDegrees, float toDegrees, Color color)
-            {
-                float from = fromDegrees * Mathf.Deg2Rad, to = toDegrees * Mathf.Deg2Rad;
-                float h = thickness * 0.5f, reach = r + h;
-                Shape(cx - reach, cy - reach, cx + reach, cy + reach, color, (x, y) =>
-                {
-                    float angle = Mathf.Atan2(y - cy, x - cx);
-                    if (angle < from) angle += 2f * Mathf.PI;
-                    if (angle > to)
-                    {
-                        // Beyond the ends: distance to the nearer end cap.
-                        float e1x = cx + Mathf.Cos(from) * r, e1y = cy + Mathf.Sin(from) * r;
-                        float e2x = cx + Mathf.Cos(to) * r, e2y = cy + Mathf.Sin(to) * r;
-                        float d1 = Mathf.Sqrt((x - e1x) * (x - e1x) + (y - e1y) * (y - e1y));
-                        float d2 = Mathf.Sqrt((x - e2x) * (x - e2x) + (y - e2y) * (y - e2y));
-                        return Mathf.Min(d1, d2) - h;
-                    }
-                    return Mathf.Abs(Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy)) - r) - h;
-                });
-            }
-
-            public void Ring(float cx, float cy, float r, float thickness, Color color) =>
-                Arc(cx, cy, r, thickness, -180f, 180f, color);
-
-            /// <summary>Signed distance to the line through a→b; negative on its left (inside a CCW triangle).</summary>
-            static float EdgeDistance(float x, float y, float ax, float ay, float bx, float by)
-            {
-                float ex = bx - ax, ey = by - ay;
-                float length = Mathf.Max(1e-6f, Mathf.Sqrt(ex * ex + ey * ey));
-                return -((x - ax) * ey * -1f + (y - ay) * ex) / length;
-            }
-
-            void Shape(float minX, float minY, float maxX, float maxY, Color color, Func<float, float, float> distance)
-            {
-                int x0 = Mathf.Max(0, Mathf.FloorToInt(ToPixel(minX)) - 2), x1 = Mathf.Min(_size - 1, Mathf.CeilToInt(ToPixel(maxX)) + 2);
-                int y0 = Mathf.Max(0, Mathf.FloorToInt(ToPixel(minY)) - 2), y1 = Mathf.Min(_size - 1, Mathf.CeilToInt(ToPixel(maxY)) + 2);
-
-                for (int py = y0; py <= y1; py++)
-                for (int px = x0; px <= x1; px++)
-                {
-                    float x = (px + 0.5f) / _pixelsPerUnit - _extent;
-                    float y = (py + 0.5f) / _pixelsPerUnit - _extent;
-                    float coverage = Mathf.Clamp01(0.5f - distance(x, y) * _pixelsPerUnit);
-                    if (coverage <= 0f) continue;
-
-                    int index = py * _size + px;
-                    Color dst = _pixels[index];
-                    float a = color.a * coverage;
-                    float outA = a + dst.a * (1f - a);
-                    if (outA <= 0f) continue;
-                    Color rgb = (color * a + dst * (dst.a * (1f - a))) / outA;
-                    rgb.a = outA;
-                    _pixels[index] = rgb;
-                }
-            }
-
-            float ToPixel(float units) => (units + _extent) * _pixelsPerUnit;
-
-            public Sprite ToSprite(string name)
-            {
-                var texture = new Texture2D(_size, _size, TextureFormat.RGBA32, false)
-                {
-                    name = name,
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear,
-                };
-                texture.SetPixels(_pixels);
-                texture.Apply(false, true);
-                // One sprite unit = the whole texture, so a localScale of N makes it N units wide.
-                return Sprite.Create(texture, new Rect(0f, 0f, _size, _size), new Vector2(0.5f, 0.5f), _size);
-            }
         }
     }
 }

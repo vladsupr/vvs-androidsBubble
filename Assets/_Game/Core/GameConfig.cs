@@ -1,5 +1,6 @@
 using Game.Core.Drops;
 using Game.Core.Evil;
+using Game.Core.Expressions;
 using Game.Core.Weather;
 
 namespace Game.Core
@@ -40,6 +41,9 @@ namespace Game.Core
 
         /// <summary>Timings of the sky's weather: the calm cycle and each boss's weather (see <see cref="WeatherDirector"/>).</summary>
         public WeatherSettings Weather = new WeatherSettings();
+
+        /// <summary>When regular bubbles make faces (blink, smile, yawn...): rare and purely cosmetic.</summary>
+        public ExpressionSettings Expressions = new ExpressionSettings();
 
         /// <summary>
         /// Pops needed to go from level n to n + 1 are <c>LevelStepBase + LevelStepGrowth * n</c> (9, 11, 13, ...).
