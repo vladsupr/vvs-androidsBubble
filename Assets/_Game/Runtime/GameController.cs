@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core;
+using Game.Core.Weather;
 using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
 using Game.Runtime.Drops;
@@ -8,6 +9,7 @@ using Game.Runtime.Evil;
 using Game.Runtime.Platform;
 using Game.Runtime.Rendering;
 using Game.Runtime.UI;
+using Game.Runtime.Weather;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Serialization;
@@ -54,7 +56,8 @@ namespace Game.Runtime
         RenderAssets _renderAssets;
         TargetViews _views;
         Effects _effects;
-        Backdrop _backdrop;
+        WeatherDirector _weatherDirector;
+        WeatherPresenter _weather;
         ProceduralSfx _sfx;
         AccoladeSystem _accolades;
         AccoladePresenter _accoladePresenter;
@@ -109,14 +112,18 @@ namespace Game.Runtime
             _accoladePresenter = new AccoladePresenter(transform, _cameraRig.Camera, _cameraRig.Shake);
             _accoladeAudio = new AccoladeAudio(gameObject, _accolades.Tiers.Count);
 
+            // The sky's weather: decided in Core from the game's events (its own random stream), drawn behind everything.
+            _weatherDirector = new WeatherDirector(_game.Config.Weather, new SystemRandom(unchecked(seed * 7919 + 13)));
+            _weatherDirector.Attach(_game);
+
             _renderAssets = new RenderAssets();
-            _backdrop = new Backdrop(transform, _cameraRig.Camera);
+            _weather = new WeatherPresenter(_weatherDirector, transform, _cameraRig.Camera, _sfx);
             _views = new TargetViews(transform, _renderAssets);
             _effects = new Effects(transform, _renderAssets);
             _glass = new FrostedGlass();
 
             _ui = new UiRoot(transform);
-            _evil = new EvilPresenter(_game, transform, _renderAssets, _cameraRig, _effects, _backdrop, _ui, _haptics, store, gameObject);
+            _evil = new EvilPresenter(_game, transform, _renderAssets, _cameraRig, _effects, _ui, _haptics, store, gameObject);
             _drops = new DropPresenter(_game, transform, _cameraRig, _effects, _ui, _sfx, _haptics);
             _ui.Hud.PauseClicked += PauseRun;
             _ui.Pause.ResumeClicked += ResumeRun;
@@ -171,11 +178,13 @@ namespace Game.Runtime
                 _game.GameOver -= OnGameOver;
                 _game.Event -= OnGameEvent;
                 _accolades?.Detach(_game);
+                _weatherDirector?.Detach(_game);
             }
             if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
             if (_settings != null) _settings.Changed -= ApplySettings;
             _evil?.Dispose();
             _drops?.Dispose();
+            _weather?.Dispose();
             SetFrozen(false); // never leave the editor or a reloaded scene with time stopped
             _renderAssets?.Dispose();
             _sfx?.Dispose();
@@ -188,6 +197,7 @@ namespace Game.Runtime
             RefreshLayoutIfNeeded();
 
             if (PointerInput.BackPressedThisFrame()) HandleBack();
+            if (PointerInput.DebugNextWeatherPressedThisFrame()) _weatherDirector.SkipCalm(); // on every screen
 
             switch (_phase)
             {
@@ -211,7 +221,7 @@ namespace Game.Runtime
             _evil.Update(_areaOrigin, Time.time, dt);
             _drops.Update(_areaOrigin, dt);
             _effects.Update(dt);
-            _backdrop.Update(Time.time, dt);
+            _weather.Update(Time.time, dt); // scaled: the weather freezes while paused
             _cameraRig.Update(dt);
             _ui.Popups.Update(Time.unscaledDeltaTime);
             _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused

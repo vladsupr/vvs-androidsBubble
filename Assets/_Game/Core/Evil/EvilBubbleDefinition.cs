@@ -118,6 +118,13 @@ namespace Game.Core.Evil
         public string VisualKey;
         public string AudioKey;
 
+        /// <summary>
+        /// A boss's weather, by key (see <see cref="Game.Core.Weather.WeatherKeys"/>): the sky turns to it during the
+        /// boss sequence. Null or an unknown key brings heavy storm clouds
+        /// (<see cref="Game.Core.Weather.WeatherSettings.DefaultBossWeather"/>). Types that are not bosses never change the weather.
+        /// </summary>
+        public string WeatherKey;
+
         /// <summary>Extra text shown when popped (such as "LEGENDARY!"), or null.</summary>
         public string PopText;
 

@@ -70,8 +70,13 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
   `IEvilContext`, and the presentation reacts to the events they cause (`Runtime/Evil/EvilPresenter`). Keep
   every number in the definition or in `EvilSettings`. A new escape behavior that costs the player something also
   implements `IEscapePenaltySource`. The type's `EscapePenalty` (life, points or none) then picks its look: a heart
-  flies to the lives row, the bubble wears a coin badge, or it vanishes with a "poof". Specs:
+  flies to the lives row, the bubble wears a coin badge, or it vanishes with a "poof". A boss names its weather by
+  `WeatherKey` (see `Core/Weather/WeatherKeys`); without one it brings heavy storm clouds. Specs:
   `openspec/specs/evil-bubbles` and `evil-bubble-presentation`.
+- **Sky and weather:** `Core/Weather/WeatherDirector` decides the weather from the game events (the calm cycle and each
+  boss's weather), with every timing in `WeatherSettings`. `Runtime/Weather` only draws it: each weather's look is a
+  `WeatherPreset` looked up by key, and unknown keys fall back to the storm. A new weather is a key plus a preset.
+  Spec: `openspec/specs/sky-and-weather`.
 - **Drops** (items that fall from the top and are caught by tapping, such as the health drop): a new kind is data, a
   `DropDefinition` in `DropDefaults.Create` (size, fall speed, warning time, visual and audio keys) that names an
   appearance rule (`IDropRule`) and an effect (`IDropEffect`) by id. New rules and effects are classes in

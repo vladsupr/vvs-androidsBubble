@@ -1,5 +1,6 @@
 using Game.Core.Drops;
 using Game.Core.Evil;
+using Game.Core.Weather;
 
 namespace Game.Core
 {
@@ -36,6 +37,9 @@ namespace Game.Core
 
         /// <summary>Drops (health and, later, other kinds) that fall from the top and are collected by tapping.</summary>
         public DropSettings Drops = new DropSettings();
+
+        /// <summary>Timings of the sky's weather: the calm cycle and each boss's weather (see <see cref="WeatherDirector"/>).</summary>
+        public WeatherSettings Weather = new WeatherSettings();
 
         /// <summary>
         /// Pops needed to go from level n to n + 1 are <c>LevelStepBase + LevelStepGrowth * n</c> (9, 11, 13, ...).

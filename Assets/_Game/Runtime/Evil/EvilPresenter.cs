@@ -21,7 +21,6 @@ namespace Game.Runtime.Evil
         const float PointsScale = 1.4f;       // "+30" in big, bold text
         const float PopTextScale = 1.5f;      // "LEGENDARY!", "GODLIKE!"
         const float StealScale = 1.2f;
-        const float SkyDarkness = 0.7f;
 
         static readonly Color StealColor = new Color(1f, 0.2f, 0.2f);
         static readonly Color IceColor = new Color(0.65f, 0.9f, 1f);
@@ -38,7 +37,6 @@ namespace Game.Runtime.Evil
         readonly Camera _camera;
         readonly CameraRig _cameraRig;
         readonly Effects _effects;
-        readonly Backdrop _backdrop;
         readonly ComicPopups _popups;
         readonly EvilIntroBanner _banner;
         readonly IHaptics _haptics;
@@ -49,13 +47,12 @@ namespace Game.Runtime.Evil
         Vector2 _origin;
 
         public EvilPresenter(VSTapGame game, Transform parent, RenderAssets assets, CameraRig cameraRig, Effects effects,
-            Backdrop backdrop, UiRoot ui, IHaptics haptics, IKeyValueStore store, GameObject audioHost)
+            UiRoot ui, IHaptics haptics, IKeyValueStore store, GameObject audioHost)
         {
             _game = game;
             _cameraRig = cameraRig;
             _camera = cameraRig.Camera;
             _effects = effects;
-            _backdrop = backdrop;
             _popups = ui.Popups;
             _banner = ui.EvilBanner;
             _haptics = haptics;
@@ -85,7 +82,6 @@ namespace Game.Runtime.Evil
         {
             _origin = origin;
             _views.Sync(_game.Targets, origin, time, deltaTime);
-            _backdrop.SetDarkness(_views.SkyDarkened ? SkyDarkness : 0f);
             _banner.Update(deltaTime);
         }
 
@@ -93,7 +89,6 @@ namespace Game.Runtime.Evil
         public void Clear()
         {
             _banner.Clear();
-            _backdrop.SetDarkness(0f);
         }
 
         /// <summary>Development keys 1-6: Imp, Wraith, Hydra, Hellbomb, Watcher Eye, Lucifer.</summary>

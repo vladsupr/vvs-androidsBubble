@@ -68,9 +68,6 @@ namespace Game.Runtime.Evil
             _root.SetParent(parent, false);
         }
 
-        /// <summary>True while a bubble whose style darkens the sky (Lucifer) is on screen.</summary>
-        public bool SkyDarkened { get; private set; }
-
         /// <summary>World point the Watcher Eye stares at (the player's last tap).</summary>
         public void LookAt(Vector3 world) => _lookTarget = world;
 
@@ -79,7 +76,6 @@ namespace Game.Runtime.Evil
         public void Sync(IReadOnlyList<Target> targets, Vector2 origin, float time, float deltaTime)
         {
             _seen.Clear();
-            bool darkSky = false;
 
             for (int i = 0; i < targets.Count; i++)
             {
@@ -94,11 +90,8 @@ namespace Game.Runtime.Evil
                     _active.Add(target.Id, view);
                 }
 
-                darkSky |= view.Style.Infernal;
                 UpdateView(view, target, new Vector3(origin.x + target.X, origin.y + target.Y, 0f), time, deltaTime);
             }
-
-            SkyDarkened = darkSky;
 
             _stale.Clear();
             foreach (var pair in _active)

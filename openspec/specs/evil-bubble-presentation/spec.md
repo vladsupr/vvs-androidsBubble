@@ -29,8 +29,7 @@ and a procedural placeholder otherwise.
 ### Requirement: State is visible
 The Hydra SHALL look cracked after its first hit. The Hellbomb SHALL show its remaining whole seconds and glow
 brighter as the countdown runs. The Wraith SHALL fade to 20% opacity while phased out. The Watcher Eye's pupil SHALL
-follow the last tap. Lucifer SHALL flash red just before each dash. While a Lucifer is on screen, the sky SHALL
-darken slightly.
+follow the last tap. Lucifer SHALL flash red just before each dash.
 
 #### Scenario: Hellbomb countdown
 - **WHEN** a Hellbomb has been on screen for 1.5 s

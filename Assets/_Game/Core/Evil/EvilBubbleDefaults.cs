@@ -1,3 +1,5 @@
+using Game.Core.Weather;
+
 namespace Game.Core.Evil
 {
     /// <summary>
@@ -21,6 +23,8 @@ namespace Game.Core.Evil
     /// costs nothing vanishes with a "poof".</item>
     /// <item>Optional art and sounds: the presentation looks them up by <c>VisualKey</c> / <c>AudioKey</c>; unknown keys
     /// fall back to a generic evil look and placeholder sounds.</item>
+    /// <item>A boss names its weather by <c>WeatherKey</c> (see <see cref="Game.Core.Weather.WeatherKeys"/>): the sky turns
+    /// to it during the boss sequence. A boss without one brings heavy storm clouds.</item>
     /// </list>
     /// Example: a hypothetical "Gremlin" made only from existing behaviors: a small, quick zig-zagging riser that takes
     /// two taps, phases in and out, and steals 20 points if it gets away.
@@ -110,7 +114,7 @@ namespace Game.Core.Evil
                 Id = Hellbomb, Name = "Hellbomb", Hint = "Three taps within 6 seconds, or it blows up on you!",
                 Size = 1.1f, HitPoints = 3, BaseSpeed = 1.2f, MaxSpeed = 1.2f, Points = 40,
                 UnlockLevel = 12, SpawnWeight = 6f, Lifetime = 6f, Zone = SpawnZone.Bottom, MaxOnScreen = 1, IsBoss = true,
-                VisualKey = "evil.hellbomb", AudioKey = "evil.hellbomb",
+                VisualKey = "evil.hellbomb", AudioKey = "evil.hellbomb", WeatherKey = WeatherKeys.Storm,
                 Behaviors = new[]
                 {
                     new BehaviorSpec("rise"),
@@ -125,7 +129,8 @@ namespace Game.Core.Evil
                 Id = WatcherEye, Name = "Watcher Eye", Hint = "Four hits. It teleports when struck, every miss makes it faster, and it takes a life if it gets away!",
                 Size = 0.9f, HitPoints = 4, BaseSpeed = 1.45f, MaxSpeed = 2.4f, Points = 100,
                 UnlockLevel = 15, SpawnWeight = 4f, Lifetime = 14f, Zone = SpawnZone.Anywhere, MaxOnScreen = 1, IsBoss = true,
-                VisualKey = "evil.watcherEye", AudioKey = "evil.watcherEye", PopText = "LEGENDARY!",
+                VisualKey = "evil.watcherEye", AudioKey = "evil.watcherEye", WeatherKey = WeatherKeys.Thunderstorm,
+                PopText = "LEGENDARY!",
                 Behaviors = new[]
                 {
                     new BehaviorSpec("drift").With("bounceTop", 1f),
@@ -140,7 +145,7 @@ namespace Game.Core.Evil
                 Size = 1.6f, HitPoints = 8, BaseSpeed = 1.5f, MaxSpeed = 3.2f, Points = 666,
                 UnlockLevel = 20, SpawnWeight = 2f, Lifetime = 18f, Zone = SpawnZone.Middle, MaxOnScreen = 1, IsBoss = true,
                 ExclusiveWith = new[] { Hellbomb, WatcherEye }, ImmuneToAreaEffects = true,
-                VisualKey = "evil.lucifer", AudioKey = "evil.lucifer", PopText = "GODLIKE!",
+                VisualKey = "evil.lucifer", AudioKey = "evil.lucifer", WeatherKey = WeatherKeys.Inferno, PopText = "GODLIKE!",
                 Behaviors = new[]
                 {
                     new BehaviorSpec("hover").With("driftFactor", 0.35f),

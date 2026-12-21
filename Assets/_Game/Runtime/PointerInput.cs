@@ -92,6 +92,18 @@ namespace Game.Runtime
 #endif
         }
 
+        /// <summary>Development helper: the W key starts the change to the next calm weather (Editor and development builds only).</summary>
+        public static bool DebugNextWeatherPressedThisFrame()
+        {
+            if (!Debug.isDebugBuild) return false; // true in the Editor and in development builds
+#if ENABLE_INPUT_SYSTEM
+            var keyboard = Keyboard.current;
+            return keyboard != null && keyboard.wKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.W);
+#endif
+        }
+
         /// <summary>Development helper: the A key previews the next accolade (Editor and development builds only).</summary>
         public static bool DebugNextAccoladePressedThisFrame()
         {

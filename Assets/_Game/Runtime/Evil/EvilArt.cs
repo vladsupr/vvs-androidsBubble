@@ -27,7 +27,7 @@ namespace Game.Runtime.Evil
         public bool SpriteBody;
         /// <summary>Shows the whole seconds left and glows brighter as they run out (Hellbomb).</summary>
         public bool Countdown;
-        /// <summary>Flickering fire aura, fiery popups and a darker sky while it is on screen (Lucifer).</summary>
+        /// <summary>Flickering fire aura and fiery popups (Lucifer). Its hellfire sky comes from the boss's <c>WeatherKey</c>.</summary>
         public bool Infernal;
     }
 
