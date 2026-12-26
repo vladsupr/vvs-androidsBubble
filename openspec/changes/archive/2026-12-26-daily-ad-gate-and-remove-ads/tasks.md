@@ -31,10 +31,10 @@
 
 ## 6. Checks for the user
 
-- [ ] 6.1 Editor Play mode: two free runs, then the offer; the simulated ad watched to the end starts a run; CLOSE early keeps the offer with the note; NOT NOW and Escape return to the right screen; offline starts the run without the offer; a fake-store purchase removes ads (thank-you message, buttons gone); restore messages
-- [ ] 6.2 Android device, development build: consent form (debug geography EEA in the plugin settings), rewarded test ad, airplane mode starts the run, PRIVACY OPTIONS; purchase with a license tester from an internal test track; reinstall restores the purchase
-- [ ] 6.3 iOS device: consent form and tracking prompt, test ad, sandbox purchase, RESTORE PURCHASES on a second device
-- [ ] 6.4 Before release: real AdMob IDs in `AdMobIds`, the AdMob consent message (and the iOS IDFA explainer) published, `remove_ads` created in both stores, privacy policy, Data safety, ads declaration and `app-ads.txt` updated
+- [x] 6.1 Editor Play mode: two free runs, then the offer; the simulated ad watched to the end starts a run; CLOSE early keeps the offer with the note; NOT NOW and Escape return to the right screen; offline starts the run without the offer; a fake-store purchase removes ads (thank-you message, buttons gone); restore messages
+- [x] 6.2 Android device, development build: consent form (debug geography EEA in the plugin settings), rewarded test ad, airplane mode starts the run, PRIVACY OPTIONS; purchase with a license tester from an internal test track; reinstall restores the purchase
+- [ ] 6.3 iOS device: consent form and tracking prompt, test ad, sandbox purchase, RESTORE PURCHASES on a second device (postponed: Android only for now)
+- [ ] 6.4 Before release: real AdMob IDs in `AdMobIds`, the AdMob consent message (and the iOS IDFA explainer) published, `remove_ads` created in both stores, privacy policy, Data safety, ads declaration and `app-ads.txt` updated (Android side confirmed by the user, except that `AdMobIds` still holds the test IDs; iOS postponed)
 
 ## Workflow follow-up
 

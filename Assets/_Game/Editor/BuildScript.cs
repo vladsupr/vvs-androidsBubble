@@ -74,7 +74,7 @@ namespace Game.Editor
             else if (AdMobIds.UsesTestIds(target == BuildTarget.iOS))
                 Debug.LogWarning("[Game] This release build still uses Google's test AdMob IDs: it shows test ads and earns " +
                                  "nothing. Set the real IDs in Game.Runtime.Platform.AdMobIds " +
-                                 "(see Ideas/Release 0.1/ReleasePlan.md).");
+                                 "(see Ideas/Release 0.2/ReleasePlan.md).");
 
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(locationPath)));
 

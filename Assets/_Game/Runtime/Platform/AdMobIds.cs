@@ -14,7 +14,7 @@ namespace Game.Runtime.Platform
         public const string TestAndroidRewardedUnitId = "ca-app-pub-3940256099942544/5224354917";
         public const string TestIosRewardedUnitId = "ca-app-pub-3940256099942544/1712485313";
 
-        // The real IDs: replace the test values before release (Ideas/Release 0.1/ReleasePlan.md).
+        // The real IDs: replace the test values before release (Ideas/Release 0.2/ReleasePlan.md).
         public static readonly string AndroidAppId = TestAndroidAppId;
         public static readonly string IosAppId = TestIosAppId;
         public static readonly string AndroidRewardedUnitId = TestAndroidRewardedUnitId;

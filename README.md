@@ -117,7 +117,7 @@ A normal pop is worth 10 points.
   (`AdMobAds` on devices, `SimulatedAds` in the Editor, `NullAds`) and `IPurchases` (`UnityIapPurchases`,
   `NullPurchases`) in `Runtime/Platform`. `GameController` routes START and PLAY AGAIN through the gate.
 - **AdMob IDs:** `Runtime/Platform/AdMobIds.cs` holds the app IDs and the rewarded ad unit IDs. They are Google's test
-  IDs until the real ones are filled in (see [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md)), and the Editor and development builds
+  IDs until the real ones are filled in (see [ReleasePlan.md](Ideas/Release%200.2/ReleasePlan.md)), and the Editor and development builds
   always use the test ad unit. `Editor/AdMobSettings.cs` copies the app IDs and the iOS tracking text into the plugin's
   settings asset, `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`.
 - **In the Editor:** the ad is simulated: a full-screen "TEST AD" with a 5-second countdown, where CLOSE before the end
@@ -157,7 +157,7 @@ Change the app identity in `Assets/_Game/Editor/MobilePlayerSettings.cs`:
 - version number
 
 Release bundles (`android-aab` without `-Development`) are signed with your upload key. Create it once with
-`./create-keystore.ps1`. The key and its passwords are never committed. See [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md) for
+`./create-keystore.ps1`. The key and its passwords are never committed. See [ReleasePlan.md](Ideas/Release%200.2/ReleasePlan.md) for
 everything else Google Play needs. A release build logs a warning while `AdMobIds` still holds Google's test IDs.
 
 The app icon is drawn by `node Store/icon/render.mjs` (needs Google Chrome).

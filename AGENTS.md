@@ -106,14 +106,14 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
 - **App icon:** the one exception to "no image files". Edit `Store/icon/render.mjs` and run it with Node (needs Chrome)
   instead of editing the PNGs; `Editor/AppIcons.cs` assigns them.
 - **Release signing:** `Editor/AndroidSigning.cs` reads `android-signing.properties` (ignored by git, holds passwords).
-  Never commit or print its contents. Google Play steps are in [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md).
+  Never commit or print its contents. Google Play steps are in [ReleasePlan.md](Ideas/Release%200.2/ReleasePlan.md).
 
 ## Ideas
 
 `Ideas/` holds idea and planning documents, not code and not OpenSpec changes: brainstorms, strategies, ranked
 proposals and the release plan. Each release has its own subfolder, `Ideas/Release <version>/`. The release being
-planned now is 0.1 (the app version in `Editor/MobilePlayerSettings.cs` is `0.1.0`), so new ideas go into
-`Ideas/Release 0.1/`, next to its [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md) (the Google Play steps). Start a
+planned now is 0.2 (release 0.1 is frozen on the branch `Releases/0.1`), so new ideas go into
+`Ideas/Release 0.2/`, next to its [ReleasePlan.md](Ideas/Release%200.2/ReleasePlan.md) (the Google Play steps). Start a
 folder for another release only when the user says so. Link sibling documents with relative links. `Ideas/` is outside
 `Assets/`, so its files need no `.meta`. Building an idea follows the OpenSpec workflow below.
 
