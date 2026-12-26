@@ -4,6 +4,7 @@
     "references": [
         "Game.Core",
         "Unity.InputSystem",
+        "Unity.Purchasing",
         "UnityEngine.UI"
     ],
     "includePlatforms": [],

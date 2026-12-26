@@ -175,6 +175,19 @@ namespace Game.Runtime.UI
             return sprite;
         }
 
+        /// <summary>White rounded square with a 9-slice border, for panels of any size (<c>Image.Type.Sliced</c>).</summary>
+        public static Sprite CreateRoundedRect(int size = 128, float radius = 44f)
+        {
+            float inner = size * 0.5f - radius; // half-size of the straight part
+            return CreateSprite("Rounded Rect", size, (dx, dy) =>
+            {
+                float qx = Mathf.Abs(dx) - inner;
+                float qy = Mathf.Abs(dy) - inner;
+                float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+                return Mathf.Clamp01(0.5f - outside);
+            }, new Vector4(radius, radius, radius, radius));
+        }
+
         /// <summary>A gold coin: a darker rim, an embossed inner ring, a slot mark and a shine (the "steals points" badge).</summary>
         public static Sprite CreateCoin(int size = 64)
         {

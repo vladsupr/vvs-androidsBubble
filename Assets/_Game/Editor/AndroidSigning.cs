@@ -21,7 +21,7 @@ namespace Game.Editor
             if (!File.Exists(FileName)) // the working directory is always the project root
             {
                 error = $"{FileName} not found, so a release bundle can't be signed. Run ./create-keystore.ps1 once " +
-                        "(see ReleasePlan.md), or make a development build.";
+                        "(see Ideas/Release 0.1/ReleasePlan.md), or make a development build.";
                 return false;
             }
 

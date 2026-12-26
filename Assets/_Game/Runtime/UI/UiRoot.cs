@@ -39,6 +39,12 @@ namespace Game.Runtime.UI
             // Settings can open from the pause screen, so it sits above the glass (in its own safe-area container).
             _overlaySafeArea = UiFactory.CreateRect(canvas.transform, "Overlay Safe Area", Vector2.zero, Vector2.one);
             Settings = new SettingsScreen(_overlaySafeArea);
+
+            // The ad offer dims the main menu or the game-over screen it was opened from.
+            AdOffer = new AdOfferScreen(canvas.transform);
+
+            // Purchase and restore messages, above everything (Settings and the ad offer included).
+            Messages = new ComicPopups(UiFactory.CreateRect(canvas.transform, "Messages", Vector2.zero, Vector2.one));
         }
 
         public ComicPopups Popups { get; }
@@ -52,6 +58,10 @@ namespace Game.Runtime.UI
         public GameOverScreen GameOver { get; }
         public SettingsScreen Settings { get; }
         public PauseScreen Pause { get; }
+        public AdOfferScreen AdOffer { get; }
+
+        /// <summary>Messages that outlive screen changes (cleared by nothing but time).</summary>
+        public ComicPopups Messages { get; }
 
         public void HideAll()
         {
@@ -61,6 +71,7 @@ namespace Game.Runtime.UI
             GameOver.Hide();
             Settings.Hide();
             Pause.Hide();
+            AdOffer.Hide();
         }
 
         /// <summary>Keeps all UI clear of notches, rounded corners and the home indicator.</summary>
@@ -72,6 +83,7 @@ namespace Game.Runtime.UI
             UiFactory.Stretch(_safeArea, min, max);
             UiFactory.Stretch(Pause.Content, min, max);
             UiFactory.Stretch(_overlaySafeArea, min, max);
+            UiFactory.Stretch(AdOffer.Content, min, max);
         }
     }
 }

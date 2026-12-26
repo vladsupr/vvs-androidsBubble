@@ -89,6 +89,16 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
   `ExpressionSettings`). Each look is an `IBubbleExpression` in `Runtime/Expressions`, registered by key in
   `BubbleExpressions.CreateDefault`; it writes a `FacePose` that `TargetViews` applies. A new expression is a key in
   `ExpressionKeys`, an `ExpressionEntry` and one look class. Spec: `openspec/specs/bubble-expressions`.
+- **Ads and purchases:** the daily free runs and the remove-ads flag are `Core/Monetization/AdGate` (numbers in
+  `AdGateSettings`, player-facing text in `MonetizationText`). The SDKs stay behind `IAds` (`AdMobAds` on devices,
+  `SimulatedAds` in the Editor, `NullAds`) and `IPurchases` (`UnityIapPurchases`, `NullPurchases`) in `Runtime/Platform`.
+  Only `AdMobAds` and `UnityIapPurchases` reference the SDK namespaces (`GoogleMobileAds`, `UnityEngine.Purchasing`).
+  Ads fail open: when no ad can be shown, the run starts anyway. A purchase is never revoked by a later store check.
+  `AdGate` saves each change at once (an exception to the batching below), so a killed app can't lose the day's count
+  or the purchase. AdMob IDs live only in `Runtime/Platform/AdMobIds`
+  (Google's test IDs until release; the Editor and development builds always use the test ad unit), and
+  `Editor/AdMobSettings` copies them into the plugin's settings asset. The product id is `remove_ads` (non-consumable).
+  Specs: `openspec/specs/ad-gate`, `remove-ads-purchase` and `ad-consent`.
 - **Persistence:** go through `IKeyValueStore`. Writes are batched and flushed on pause/quit.
 - **iOS rules:** never call `Application.Quit()` on iOS (App Store guideline). Quitting is Android-only.
 - App identity and player settings are set in code in `Editor/MobilePlayerSettings.cs`, which is the single
@@ -96,7 +106,16 @@ Assets/Plugins/iOS/                Native Objective-C++ called through [DllImpor
 - **App icon:** the one exception to "no image files". Edit `Store/icon/render.mjs` and run it with Node (needs Chrome)
   instead of editing the PNGs; `Editor/AppIcons.cs` assigns them.
 - **Release signing:** `Editor/AndroidSigning.cs` reads `android-signing.properties` (ignored by git, holds passwords).
-  Never commit or print its contents. Google Play steps are in [ReleasePlan.md](ReleasePlan.md).
+  Never commit or print its contents. Google Play steps are in [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md).
+
+## Ideas
+
+`Ideas/` holds idea and planning documents, not code and not OpenSpec changes: brainstorms, strategies, ranked
+proposals and the release plan. Each release has its own subfolder, `Ideas/Release <version>/`. The release being
+planned now is 0.1 (the app version in `Editor/MobilePlayerSettings.cs` is `0.1.0`), so new ideas go into
+`Ideas/Release 0.1/`, next to its [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md) (the Google Play steps). Start a
+folder for another release only when the user says so. Link sibling documents with relative links. `Ideas/` is outside
+`Assets/`, so its files need no `.meta`. Building an idea follows the OpenSpec workflow below.
 
 ## Spec-driven changes (OpenSpec)
 

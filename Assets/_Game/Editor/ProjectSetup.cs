@@ -45,6 +45,9 @@ namespace Game.Editor
             }
 
             EnsureSceneInBuildSettings();
+
+            // Keep the ads plugin's settings filled in for builds started outside BuildScript (it fails without an app ID).
+            AdMobSettings.Apply();
         }
 
         /// <summary>

@@ -32,15 +32,17 @@ Assets/
     Core/        Game.Core.asmdef      Pure C#, noEngineReferences = true. All game rules.
                                        No UnityEngine, so it runs on every platform and in unit tests.
       Evil/                            Evil bubbles: data definitions, composable behaviors, registry, spawner.
+      Monetization/                    Daily free runs, the remove-ads flag and the ad offer's texts.
     Runtime/     Game.Runtime.asmdef   Thin Unity adapter: rendering, input, screen flow, safe area. Shared by both platforms.
-      UI/                              Code-built uGUI screens: Main Menu, Settings, High Scores, HUD, Pause, Game Over, comic popups.
+      UI/                              Code-built uGUI screens: Main Menu, Settings, High Scores, HUD, Pause, Game Over, ad offer, comic popups.
       Rendering/                       3D look: perspective camera rig, googly-eyed targets, shatter effects, sky with drifting 3D clouds, frosted-glass pause blur.
       Audio/                           Procedurally synthesized cartoon SFX, plus the accolade clip player.
       Accolades/                       Streak praise phrases ("Good!" … "LEGENDARY!!!"): effects drawn behind the bubbles.
       Evil/                            Evil bubble looks, sounds, popups, intros and warnings, driven by game events.
+      Platform/                        The ONLY platform-specific C#: interfaces + #if UNITY_ANDROID / UNITY_IOS,
+                                       including the ads (AdMob) and purchases (Unity IAP) services.
     Resources/Materials/GameLit.mat    Created by the editor setup; makes sure the lit shader ships in builds.
     Resources/Audio/Accolades/         CC0 sound clips by Kenney, see THIRD_PARTY_NOTICES.md.
-      Platform/                        The ONLY platform-specific C#: interfaces + #if UNITY_ANDROID / UNITY_IOS.
     Editor/      Game.Editor.asmdef    Scene bootstrap, one PlayerSettings source of truth, build pipeline.
     Tests/EditMode/                    NUnit tests for Core.
   Plugins/
@@ -63,9 +65,8 @@ Unity APIs that already handle both platforms, so you don't need per-platform co
 - screen sizes: `CanvasScaler` with *Scale With Screen Size*
 
 Before writing native code for a feature, check these Unity packages, which cover both platforms:
-- In-App Purchasing
+- In-App Purchasing (already used, see [Monetization](#monetization-free-runs-ads-and-remove-ads))
 - Mobile Notifications
-- Ads (LevelPlay)
 - Unity Gaming Services (Authentication, Cloud Save, Remote Config, Analytics)
 - Addressables (content updates)
 
@@ -100,6 +101,39 @@ A normal pop is worth 10 points.
   placeholder with no code change.
 - **Debug:** in the Editor and development builds, press **1–6** during a run to spawn the types in the table.
 
+## Monetization: free runs, ads and remove ads
+
+- **Free runs:** the first 2 runs of each local day are free (`AdGateSettings.FreeRunsPerDay`). From the 3rd, START and
+  PLAY AGAIN open an offer: WATCH AD & PLAY (a rewarded ad that earns one run), REMOVE ADS with the store price, or NOT
+  NOW. An ad closed before its end earns nothing. When no ad can be shown (offline, no fill, no consent), the run just
+  starts.
+- **Remove ads:** one non-consumable product, `remove_ads`, sold through Google Play and the App Store with Unity
+  In-App Purchasing. Owned purchases are restored at every launch, and with RESTORE PURCHASES in Settings. Once removed
+  on a device, ads stay removed.
+- **Consent:** Google's User Messaging Platform shows the consent form where the law requires one (for example in the
+  EEA and the UK), before any ad is requested. PRIVACY OPTIONS in Settings reopens the choices. Ad content is limited
+  to rating PG. Players who removed ads are never asked.
+- **Code:** the rules are in `Core/Monetization` (`AdGate`, tested in `AdGateTests`). The SDKs stay behind `IAds`
+  (`AdMobAds` on devices, `SimulatedAds` in the Editor, `NullAds`) and `IPurchases` (`UnityIapPurchases`,
+  `NullPurchases`) in `Runtime/Platform`. `GameController` routes START and PLAY AGAIN through the gate.
+- **AdMob IDs:** `Runtime/Platform/AdMobIds.cs` holds the app IDs and the rewarded ad unit IDs. They are Google's test
+  IDs until the real ones are filled in (see [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md)), and the Editor and development builds
+  always use the test ad unit. `Editor/AdMobSettings.cs` copies the app IDs and the iOS tracking text into the plugin's
+  settings asset, `Assets/GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset`.
+- **In the Editor:** the ad is simulated: a full-screen "TEST AD" with a 5-second countdown, where CLOSE before the end
+  earns nothing. Purchases go to Unity's fake store. **Edit → Clear All PlayerPrefs** resets the day's count and the
+  purchase, together with the high scores and settings.
+- **Packages:** `com.google.ads.mobile` comes from the [OpenUPM](https://openupm.com) registry, scoped in
+  `Packages/manifest.json`, and `com.unity.purchasing` from Unity's registry. Unity 6.7 checks package signatures, and
+  with the default policy it logs "Your security settings don't allow packages from unrecognized publishers" for the
+  OpenUPM package. The Editor may ask you to approve it. The policy is in **Project Settings → Package Manager →
+  Security**.
+- **Generated files (committed):** the plugin's settings and `link.xml` in `Assets/GoogleMobileAds/`, its runtime
+  settings in `Assets/StreamingAssets/GoogleMobileAds/`, the Gradle templates in `Assets/Plugins/Android/` (the External
+  Dependency Manager writes the native ad SDKs into `mainTemplate.gradle` and `settingsTemplate.gradle`), and the
+  dependency manager's settings in `ProjectSettings/` (`AndroidResolverDependencies.xml`, `GvhProjectSettings.xml`,
+  `ExternalDependencyManager*`). Builds may update them.
+
 ## Building
 
 From the editor, use the **Game** menu:
@@ -123,8 +157,8 @@ Change the app identity in `Assets/_Game/Editor/MobilePlayerSettings.cs`:
 - version number
 
 Release bundles (`android-aab` without `-Development`) are signed with your upload key. Create it once with
-`./create-keystore.ps1`. The key and its passwords are never committed. See [ReleasePlan.md](ReleasePlan.md) for
-everything else Google Play needs.
+`./create-keystore.ps1`. The key and its passwords are never committed. See [ReleasePlan.md](Ideas/Release%200.1/ReleasePlan.md) for
+everything else Google Play needs. A release build logs a warning while `AdMobIds` still holds Google's test IDs.
 
 The app icon is drawn by `node Store/icon/render.mjs` (needs Google Chrome).
 

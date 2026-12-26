@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core;
 using Game.Core.Expressions;
+using Game.Core.Monetization;
 using Game.Core.Weather;
 using Game.Runtime.Accolades;
 using Game.Runtime.Audio;
@@ -27,7 +28,7 @@ namespace Game.Runtime
     [DisallowMultipleComponent]
     public sealed class GameController : MonoBehaviour
     {
-        enum Phase { MainMenu, HighScores, Settings, Playing, Paused, GameOver }
+        enum Phase { MainMenu, HighScores, Settings, Playing, Paused, GameOver, AdOffer }
 
         /// <summary>Minimum time between preview sounds while dragging the volume slider.</summary>
         const float VolumePreviewInterval = 0.12f;
@@ -41,6 +42,10 @@ namespace Game.Runtime
         /// <summary>Empty space kept free of targets, as fractions of the safe-area height.</summary>
         const float PlayAreaTopGap = 0.04f;       // between the HUD band (score, pause, best) and the targets
         const float PlayAreaBottomGap = 0.04f;    // between the level band at the bottom and the targets
+
+        /// <summary>Purchase and restore messages: size relative to "MISS!", and seconds on screen.</summary>
+        const float MessageScale = 0.8f;
+        const float MessageDuration = 2.2f;
 
         [SerializeField] int targetFrameRate = 60;
         [SerializeField, FormerlySerializedAs("cameraOrthographicSize"), Tooltip("Half the visible height of the play plane, in world units")]
@@ -71,8 +76,15 @@ namespace Game.Runtime
         int _previewRank;
         FrostedGlass _glass;
         UiRoot _ui;
+        AdGateSettings _adGateSettings;
+        AdGate _adGate;
+        IAds _ads;
+        IPurchases _purchases;
 
         Phase _phase;
+        Phase _offerReturnPhase; // the screen the ad offer was opened from
+        bool _adShowing;         // WATCH AD was tapped: waiting for the ad's outcome
+        bool _restoring;
         bool _glassCapturePending;
         bool _settingsOverPause; // Settings was opened from the pause screen: BACK returns there
         float _gameOverTime;
@@ -135,21 +147,41 @@ namespace Game.Runtime
             _ui.Hud.PauseClicked += PauseRun;
             _ui.Pause.ResumeClicked += ResumeRun;
             _ui.Pause.MainMenuClicked += ShowMainMenu;
-            _ui.MainMenu.StartClicked += StartRun;
+            _ui.MainMenu.StartClicked += RequestRun;
             _ui.MainMenu.HighScoresClicked += ShowHighScores;
+            _ui.MainMenu.RemoveAdsClicked += BuyRemoveAds;
             _ui.MainMenu.SettingsClicked += ShowSettings;
             _ui.HighScores.BackClicked += ShowMainMenu;
-            _ui.GameOver.PlayAgainClicked += StartRun;
+            _ui.GameOver.PlayAgainClicked += RequestRun;
             _ui.GameOver.MainMenuClicked += ShowMainMenu;
             _ui.Settings.VolumeChanged += OnVolumeChanged;
             _ui.Settings.SoundToggled += OnSoundToggled;
             _ui.Settings.VibrationToggled += OnVibrationToggled;
+            _ui.Settings.RestoreClicked += RestorePurchases;
+            _ui.Settings.PrivacyClicked += ShowPrivacyOptions;
             _ui.Settings.BackClicked += CloseSettings;
             _ui.Pause.SettingsClicked += ShowSettingsOverPause;
+            _ui.AdOffer.WatchAdClicked += WatchAd;
+            _ui.AdOffer.RemoveAdsClicked += BuyRemoveAds;
+            _ui.AdOffer.NotNowClicked += CloseAdOffer;
+
+            // Free runs per day, rewarded ads and the remove-ads purchase (all behind Platform/ interfaces).
+            _adGateSettings = new AdGateSettings();
+            _adGate = new AdGate(_adGateSettings, store);
+            _ads = AdsFactory.Create();
+            _ads.Changed += RefreshMonetization;
+            _purchases = PurchasesFactory.Create();
+            _purchases.Changed += RefreshMonetization;
+            _purchases.RemoveAdsOwned += OnRemoveAdsOwned;
+            _purchases.PurchaseFailed += OnPurchaseFailed;
 
             ApplySettings();
             RefreshLayoutIfNeeded();
             ShowMainMenu();
+
+            // Players who removed ads are never asked for consent and never load an ad.
+            if (!_adGate.AdsRemoved) _ads.Initialize();
+            _purchases.Initialize(); // also finds an earlier purchase (reinstall, another device)
         }
 
         // Switching to another app, the home screen, a phone call or the notification shade.
@@ -164,6 +196,7 @@ namespace Game.Runtime
             else
             {
                 RecaptureGlassIfPaused();
+                if (_phase == Phase.MainMenu) RefreshMonetization(); // a new day may have started meanwhile
             }
         }
 
@@ -189,6 +222,13 @@ namespace Game.Runtime
             }
             if (_accolades != null) _accolades.AccoladeEarned -= OnAccoladeEarned;
             if (_settings != null) _settings.Changed -= ApplySettings;
+            if (_ads != null) _ads.Changed -= RefreshMonetization;
+            if (_purchases != null)
+            {
+                _purchases.Changed -= RefreshMonetization;
+                _purchases.RemoveAdsOwned -= OnRemoveAdsOwned;
+                _purchases.PurchaseFailed -= OnPurchaseFailed;
+            }
             _evil?.Dispose();
             _drops?.Dispose();
             _weather?.Dispose();
@@ -232,7 +272,9 @@ namespace Game.Runtime
             _effects.Update(dt);
             _weather.Update(Time.time, dt); // scaled: the weather freezes while paused
             _cameraRig.Update(dt);
+            _ads.Update(Time.unscaledDeltaTime);
             _ui.Popups.Update(Time.unscaledDeltaTime);
+            _ui.Messages.Update(Time.unscaledDeltaTime);
             _ui.SpawnFlashes.Update(dt); // scaled: freezes while paused
             _accoladePresenter.Update(dt); // scaled: freezes while paused
             _ui.Hud.SetStats(_game.Score, _game.Level, _game.Lives, _highScores.Best);
@@ -264,6 +306,7 @@ namespace Game.Runtime
             _drops.Clear();
             _ui.HideAll();
             _ui.MainMenu.Show(_highScores.Best);
+            RefreshMonetization();
         }
 
         void ShowHighScores()
@@ -279,6 +322,7 @@ namespace Game.Runtime
             _settingsOverPause = false;
             _ui.HideAll();
             _ui.Settings.Show(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
+            RefreshMonetization();
         }
 
         /// <summary>Settings on top of the frosted glass; the run stays frozen underneath.</summary>
@@ -291,6 +335,7 @@ namespace Game.Runtime
             _ui.Pause.SetControlsVisible(false);
             AudioListener.pause = false; // so the volume preview is heard; time stays stopped
             _ui.Settings.Show(_settings.Volume, _settings.SoundMuted, _settings.VibrationEnabled);
+            RefreshMonetization();
         }
 
         /// <summary>BACK on Settings: to the pause screen if it was opened from there, otherwise to the main menu.</summary>
@@ -310,8 +355,21 @@ namespace Game.Runtime
             _ui.Pause.SetControlsVisible(true);
         }
 
+        /// <summary>START and PLAY AGAIN: a run, or the ad offer once the day's free runs are used up and an ad can be shown.</summary>
+        void RequestRun()
+        {
+            if (_phase != Phase.MainMenu && _phase != Phase.GameOver) return;
+
+            // No ad that is ready or loading (offline, no consent, ads removed...) means the run starts anyway.
+            if (_adGate.NeedsAd(DateTime.Now) && _ads.RewardedState != RewardedState.Unavailable)
+                OpenAdOffer();
+            else
+                StartRun();
+        }
+
         void StartRun()
         {
+            _adGate.RecordRunStarted(DateTime.Now); // counted as it starts, free or earned, even if left early
             _settingsOverPause = false;
             SetFrozen(false);
             _phase = Phase.Playing;
@@ -394,6 +452,9 @@ namespace Game.Runtime
                 case Phase.Settings:
                     CloseSettings();
                     break;
+                case Phase.AdOffer:
+                    CloseAdOffer(); // NOT NOW; ignored while an ad is on screen
+                    break;
                 case Phase.HighScores:
                 case Phase.GameOver:
                     ShowMainMenu();
@@ -443,6 +504,121 @@ namespace Game.Runtime
             _settings.SetVibrationEnabled(!_settings.VibrationEnabled);
             _haptics.Light(); // only felt when it was just turned on
         }
+
+        // ---- Ads and the remove-ads purchase -------------------------------------------------------
+
+        void OpenAdOffer()
+        {
+            _offerReturnPhase = _phase;
+            _phase = Phase.AdOffer;
+            _adShowing = false;
+            _ui.AdOffer.Show(_adGateSettings.FreeRunsPerDay, RemoveAdsLabel());
+            RefreshMonetization(); // hides the main menu's own REMOVE ADS behind the offer
+        }
+
+        /// <summary>NOT NOW (or back): to the screen the offer was opened from, with no run started.</summary>
+        void CloseAdOffer()
+        {
+            if (_phase != Phase.AdOffer || _adShowing) return;
+            _ui.AdOffer.Hide();
+            _phase = _offerReturnPhase;
+            RefreshMonetization();
+        }
+
+        void WatchAd()
+        {
+            if (_phase != Phase.AdOffer || _adShowing) return;
+            _adShowing = true;
+            _ui.AdOffer.SetWaiting(true); // "LOADING AD..." and no input until the outcome
+            AudioListener.pause = true;   // the game's own sounds stay quiet under the ad
+            _ads.ShowRewarded(OnRewardedOutcome);
+        }
+
+        void OnRewardedOutcome(RewardedOutcome outcome)
+        {
+            _adShowing = false;
+            AudioListener.pause = false;
+            if (_phase != Phase.AdOffer) return;
+
+            if (outcome == RewardedOutcome.Dismissed)
+            {
+                // Closed before the reward: no run, and the offer says the whole ad must be watched.
+                _ui.AdOffer.SetWaiting(false);
+                _ui.AdOffer.ShowWatchWholeAdNote();
+                return;
+            }
+            StartRun(); // earned, or no ad could be shown: the player plays either way
+        }
+
+        void BuyRemoveAds()
+        {
+            if (_adGate.AdsRemoved || _adShowing) return;
+            _purchases.BuyRemoveAds();
+        }
+
+        /// <param name="purchasedNow">A purchase that just completed (thank the player), not one found from earlier.</param>
+        void OnRemoveAdsOwned(bool purchasedNow)
+        {
+            bool wasRemoved = _adGate.AdsRemoved;
+            _adGate.RemoveAds();
+            _ads.Disable();
+            if (wasRemoved) return;
+
+            if (purchasedNow) ShowMessage(MonetizationText.AdsRemoved, UiTheme.Highlight);
+            if (_phase == Phase.AdOffer && !_adShowing) StartRun(); // bought from the offer: play at once
+            else RefreshMonetization();
+        }
+
+        void OnPurchaseFailed(bool cancelled)
+        {
+            if (!cancelled) ShowMessage(MonetizationText.PurchaseFailed, UiTheme.Warning);
+        }
+
+        void RestorePurchases()
+        {
+            if (_restoring || _adGate.AdsRemoved) return;
+            _restoring = true;
+            _purchases.Restore(OnRestored);
+        }
+
+        void OnRestored(RestoreOutcome outcome)
+        {
+            _restoring = false;
+            switch (outcome)
+            {
+                case RestoreOutcome.Restored:
+                    ShowMessage(MonetizationText.PurchasesRestored, UiTheme.Highlight);
+                    break;
+                case RestoreOutcome.NothingToRestore:
+                    ShowMessage(MonetizationText.NothingToRestore, UiTheme.Text);
+                    break;
+                default:
+                    ShowMessage(MonetizationText.RestoreFailed, UiTheme.Warning);
+                    break;
+            }
+            RefreshMonetization();
+        }
+
+        void ShowPrivacyOptions() => _ads.ShowPrivacyOptions(RefreshMonetization);
+
+        /// <summary>The free-games line, the REMOVE ADS buttons and the store buttons in Settings, from the current state.</summary>
+        void RefreshMonetization()
+        {
+            bool adsOn = !_adGate.AdsRemoved;
+            string removeAds = RemoveAdsLabel();
+            // Behind the offer, the menu's REMOVE ADS would only peek out under the panel, which has its own.
+            _ui.MainMenu.SetMonetization(adsOn ? MonetizationText.FreeGamesLeft(_adGate.FreeRunsLeft(DateTime.Now)) : null,
+                _phase == Phase.AdOffer ? null : removeAds);
+            _ui.AdOffer.SetRemoveAds(removeAds);
+            _ui.Settings.SetStoreButtons(adsOn && _purchases.StoreAvailable, adsOn && _ads.PrivacyOptionsRequired);
+        }
+
+        /// <summary>"REMOVE ADS  $2.99" while ads are on and the store has the product; otherwise null (no button).</summary>
+        string RemoveAdsLabel() =>
+            !_adGate.AdsRemoved && _purchases.RemoveAdsAvailable ? MonetizationText.RemoveAds(_purchases.RemoveAdsPrice) : null;
+
+        void ShowMessage(string text, Color color) =>
+            _ui.Messages.Spawn(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f), text, color, MessageScale, MessageDuration);
 
         // ---- Gameplay ----------------------------------------------------------------------------
 

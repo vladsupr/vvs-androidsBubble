@@ -15,6 +15,9 @@ namespace Game.Runtime.UI
         public static readonly Color Highlight = new Color(1f, 0.82f, 0.3f);
         public static readonly Color PrimaryButton = new Color(0.27f, 0.62f, 1f);
         public static readonly Color SecondaryButton = new Color(0.2f, 0.22f, 0.3f);
+        public static readonly Color PurchaseButton = new Color(0.93f, 0.5f, 0.14f);
+        public static readonly Color Panel = new Color(0.09f, 0.12f, 0.23f); // opaque: the screen below must not show through
+        public static readonly Color Warning = new Color(1f, 0.45f, 0.4f);
     }
 
     /// <summary>

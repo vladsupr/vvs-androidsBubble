@@ -1,18 +1,28 @@
 using System;
+using Game.Core.Monetization;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Game.Runtime.UI
 {
-    /// <summary>Sound volume slider, sound on/off and vibration on/off.</summary>
+    /// <summary>
+    /// Sound volume slider, sound on/off and vibration on/off, then RESTORE PURCHASES and PRIVACY OPTIONS (each shown
+    /// only when it applies, stacked from the slot below VIBRATION).
+    /// </summary>
     public sealed class SettingsScreen : UiScreen
     {
+        const float FirstStoreSlotTop = 0.38f;
+        const float SlotHeight = 0.08f;
+        const float SlotStep = 0.11f;
+
         readonly Slider _volume;
         readonly Text _volumeValue;
         readonly Button _sound;
         readonly Text _soundLabel;
         readonly Button _vibration;
         readonly Text _vibrationLabel;
+        readonly Button _restore;
+        readonly Button _privacy;
 
         public SettingsScreen(Transform parent) : base(parent, "Settings")
         {
@@ -35,6 +45,12 @@ namespace Game.Runtime.UI
                 UiTheme.PrimaryButton, () => VibrationToggled?.Invoke());
             _vibrationLabel = _vibration.GetComponentInChildren<Text>();
 
+            _restore = UiFactory.CreateButton(Root, MonetizationText.RestorePurchases, Vector2.zero, Vector2.one,
+                UiTheme.SecondaryButton, () => RestoreClicked?.Invoke());
+            _privacy = UiFactory.CreateButton(Root, MonetizationText.PrivacyOptions, Vector2.zero, Vector2.one,
+                UiTheme.SecondaryButton, () => PrivacyClicked?.Invoke());
+            SetStoreButtons(false, false);
+
             UiFactory.CreateButton(Root, "BACK", new Vector2(0.15f, 0.06f), new Vector2(0.85f, 0.14f),
                 UiTheme.SecondaryButton, () => BackClicked?.Invoke());
         }
@@ -43,6 +59,23 @@ namespace Game.Runtime.UI
         public event Action SoundToggled;
         public event Action VibrationToggled;
         public event Action BackClicked;
+        public event Action RestoreClicked;
+        public event Action PrivacyClicked;
+
+        /// <summary>Shows only the store buttons that apply, stacked from the slot below VIBRATION.</summary>
+        public void SetStoreButtons(bool restorePurchases, bool privacyOptions)
+        {
+            _restore.gameObject.SetActive(restorePurchases);
+            _privacy.gameObject.SetActive(privacyOptions);
+            PlaceInSlot(_restore, 0);
+            PlaceInSlot(_privacy, restorePurchases ? 1 : 0);
+        }
+
+        static void PlaceInSlot(Button button, int slot)
+        {
+            float top = FirstStoreSlotTop - slot * SlotStep;
+            UiFactory.Stretch((RectTransform)button.transform, new Vector2(0.15f, top - SlotHeight), new Vector2(0.85f, top));
+        }
 
         public void Show(float volume, bool soundMuted, bool vibrationEnabled)
         {

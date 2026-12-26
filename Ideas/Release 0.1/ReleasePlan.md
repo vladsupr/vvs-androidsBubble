@@ -24,6 +24,8 @@ before the game can go public. Start looking for testers now.
 | Unused Unity Analytics packages | Done: removed |
 | Release signing | Set up in the build; **the key still has to be created** (below) |
 | Version | `0.1.0`, build 1, in `MobilePlayerSettings.cs` |
+| Ads (AdMob rewarded ad, consent form) | In the code, with **Google's test IDs**: the real IDs still have to be created (below) |
+| Remove-ads purchase `remove_ads` | In the code; **the product still has to be created** in the Play Console (below) |
 
 ### Create the upload key (once)
 
@@ -50,6 +52,35 @@ lost upload key can be reset through the Play Console.
 - [ ] Close the project in Unity and run `./build.ps1 android-aab`. The result is `Builds/Android/VSTap.aab`.
 - [ ] Play the release version on a real phone. The easiest way is the internal test in step 4.
 
+### AdMob (ads)
+
+- [ ] Create an [AdMob](https://admob.google.com) account and add the Android app. Until the game is on Google Play, add
+      it as not published and link it to the store listing later.
+- [ ] Create a **rewarded** ad unit for it.
+- [ ] Put the app ID and the ad unit ID into `Assets/_Game/Runtime/Platform/AdMobIds.cs` (`AndroidAppId`,
+      `AndroidRewardedUnitId`). A release build logs a warning while test IDs are left; development builds always use
+      the test ad unit, so testing never shows real ads.
+- [ ] **Privacy & messaging:** create and publish a GDPR consent message (European regulations) for the app. The game
+      shows it through Google's consent SDK; without a published message, players in the EEA and UK may get no ads.
+- [ ] Publish `app-ads.txt` at the root of the developer website named on the store listing. AdMob shows the line to
+      put in it.
+- [ ] Set up payments in AdMob to receive the earnings.
+- [ ] Never tap ads in your own release build. Add your phone as a test device in AdMob before playing a release build.
+
+For the App Store later: an iOS app and rewarded ad unit in AdMob (`IosAppId`, `IosRewardedUnitId`), the IDFA explainer
+message in Privacy & messaging, `remove_ads` in App Store Connect (needs the Paid Apps agreement) and the App Privacy
+answers.
+
+### In-app product (remove ads)
+
+- [ ] Set up a payments profile in the Play Console; selling in-app products needs one.
+- [ ] Upload a build first (step 4, internal testing): the Play Console only lets you add products once a build with
+      the billing permission is uploaded. Unity IAP adds that permission.
+- [ ] Under **Monetize → Products → In-app products**, create a one-time product with the id `remove_ads`, set its
+      price and activate it. The game reads the price from Google Play.
+- [ ] Add your Google account as a **license tester** (Setup → License testing), so test purchases are free.
+- [ ] Check on a phone: buy, reinstall (the purchase comes back by itself), RESTORE PURCHASES in Settings.
+
 ## 3. Store page
 
 ### Graphics ([requirements](https://support.google.com/googleplay/android-developer/answer/9866151?hl=en))
@@ -67,13 +98,19 @@ lost upload key can be reset through the Play Console.
 
 ### App content forms
 
-- [ ] **Privacy policy:** a public link, needed even though the game collects nothing.
-- [ ] **Data safety:** the game sends no data and keeps scores and settings on the device only. The release build does
-      not even have the internet permission; vibration is the only one it asks for. Check this
-      again if you add ads, analytics or online features.
-- [ ] **Ads:** none.
-- [ ] **Content rating:** answer the questionnaire accurately. The game has cartoon demons, including Lucifer.
-- [ ] **Target audience:** including children under 13 brings in the stricter Families policy.
+- [ ] **Privacy policy:** a public link. It must say that the game shows ads through Google AdMob, which collects
+      device identifiers (the advertising ID) and usage data, and that purchases go through Google Play.
+- [ ] **Data safety:** the game itself keeps scores, settings, the day's game count and the purchase on the device only.
+      The AdMob SDK does collect and share data: declare it as Google describes in
+      [the Mobile Ads SDK data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure).
+      The build now asks for the internet, network state, advertising ID (`AD_ID` and the Android ad-services
+      permissions) and billing permissions, besides vibration.
+- [ ] **Ads:** yes, the app contains ads (rewarded ads, by choice of the player).
+- [ ] **Content rating:** answer the questionnaire accurately. The game has cartoon demons, including Lucifer, and it
+      sells a digital product (remove ads).
+- [ ] **Target audience:** keep it 13 and over. Including children under 13 brings in the Families policy, which also
+      applies to ads: the ad requests would have to be marked as child-directed, which the code doesn't do (it only
+      limits ad content to rating PG).
 
 ## 4. Testing and release
 

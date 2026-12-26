@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Game.Runtime.Platform;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -70,6 +71,10 @@ namespace Game.Editor
             var options = BuildOptions.None;
             if (IsDevelopmentBuild())
                 options |= BuildOptions.Development;
+            else if (AdMobIds.UsesTestIds(target == BuildTarget.iOS))
+                Debug.LogWarning("[Game] This release build still uses Google's test AdMob IDs: it shows test ads and earns " +
+                                 "nothing. Set the real IDs in Game.Runtime.Platform.AdMobIds " +
+                                 "(see Ideas/Release 0.1/ReleasePlan.md).");
 
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(locationPath)));
 

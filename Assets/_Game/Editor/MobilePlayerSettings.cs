@@ -53,6 +53,7 @@ namespace Game.Editor
             PlayerSettings.iOS.targetOSVersionString = IosMinVersion;
 
             AppIcons.Apply();
+            AdMobSettings.Apply(); // AdMob app IDs and the iOS tracking text, from AdMobIds
 
             AssetDatabase.SaveAssets();
             Debug.Log($"[Game] Applied mobile player settings ({BundleId} {Version} #{BuildNumber}).");
