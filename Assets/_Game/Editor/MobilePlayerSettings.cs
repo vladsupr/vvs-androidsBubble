@@ -13,8 +13,8 @@ namespace Game.Editor
         public const string CompanyName = "VladSupr";
         public const string ProductName = "VS Tap";
         public const string BundleId = "com.vladsupr.vstapgame";
-        public const string Version = "0.1.0";
-        public const int BuildNumber = 1;
+        public const string Version = "0.2.0";
+        public const int BuildNumber = 2;
 
         const int AndroidMinApiLevel = 26;      // Android 8.0
         const string IosMinVersion = "15.0";

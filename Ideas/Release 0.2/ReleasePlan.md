@@ -23,7 +23,7 @@ before the game can go public. Start looking for testers now.
 | App icon | Done: sources in `Store/icon/`, assigned by `AppIcons.cs` |
 | Unused Unity Analytics packages | Done: removed |
 | Release signing | Set up in the build; **the key still has to be created** (below) |
-| Version | `0.1.0`, build 1, in `MobilePlayerSettings.cs` |
+| Version | `0.2.0`, build 2, in `MobilePlayerSettings.cs` |
 | Ads (AdMob rewarded ad, consent form) | In the code, with **Google's test IDs**: the real IDs still have to be created (below) |
 | Remove-ads purchase `remove_ads` | In the code; **the product still has to be created** in the Play Console (below) |
 
